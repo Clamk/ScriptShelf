@@ -140,23 +140,32 @@
       "language": "PowerShell",
       "summary": "Sort a flat CX7 / HCS Studio image export into one subfolder per well.",
       "description": "Reads the well ID from each file name, following the HCS Studio pattern <plate>_<well>f<field>d<channel> (e.g. ..._A04f00d1), and moves the file into a folder named after that well, created next to the images. Well IDs of one or two letters plus two digits are recognised, so 1536-well IDs such as AF48 work too. A summary at the end lists the files moved per well, in plate order.",
-      "tags": ["cx7", "hcs studio", "files", "wells", "sorting"],
+      "tags": ["cx7", "hcs studio", "files", "wells", "sorting", "png"],
       "path": "scripts/powershell/group-images-by-well/Group-ImagesByWell.ps1",
       "extension": ".ps1",
       "supporting_files": [],
-      "versions": [],
+      "versions": [
+        {
+          "path": "scripts/powershell/group-images-by-well/versions/2026-11-06/Group-ImagesByWell.ps1",
+          "label": "2026-11-06",
+          "date": "2026-11-06",
+          "note": "Default folder is the current folder, not the script's folder; only .tif/.tiff by default; the window closes at once when started with Run with PowerShell."
+        }
+      ],
       "requirements": [
         "Windows PowerShell 2.0 (Windows 7) or later"
       ],
       "usage": [
-        "Preview first (moves nothing): .\\Group-ImagesByWell.ps1 -Path \"D:\\Exports\\Plate1\" -WhatIf",
-        "Then run the same command without -WhatIf.",
-        "For files other than .tif/.tiff, pass the extensions, e.g. -Extensions .C01",
-        "If Windows blocks scripts: powershell -ExecutionPolicy Bypass -File .\\Group-ImagesByWell.ps1 -Path \"D:\\Exports\\Plate1\""
+        "Copy the script into the folder with the images, then right-click it > Run with PowerShell. It sorts the folder it sits in and waits for Enter at the end.",
+        "Preview first (moves nothing): .\\Group-ImagesByWell.ps1 -WhatIf",
+        "Another folder: .\\Group-ImagesByWell.ps1 -Path \"D:\\Exports\\Plate1\"",
+        "Only some file types: -Extensions .png (default: .tif, .tiff, .png, .jpg, .jpeg, .C01)",
+        "If Windows blocks scripts: powershell -ExecutionPolicy Bypass -File .\\Group-ImagesByWell.ps1"
       ],
       "inputs": [
-        "-Path: folder containing the images (default: current folder)",
-        "-Extensions: file extensions to process (default: .tif, .tiff)"
+        "-Path: folder containing the images (default: the script's own folder)",
+        "-Extensions: file extensions to process (default: .tif, .tiff, .png, .jpg, .jpeg, .C01)",
+        "-NoPause: don't wait for Enter at the end (for scheduled tasks or other scripts)"
       ],
       "outputs": [
         "One subfolder per well, with the matching files moved into it",

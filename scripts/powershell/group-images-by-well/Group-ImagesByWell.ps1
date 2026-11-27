@@ -6,10 +6,13 @@
     Reads the well ID from each file name and moves the file into a folder
     named after that well, created next to the images:
 
-        MFGTMP_261104130001_A04f00d1.tiff  ->  A04\MFGTMP_261104130001_A04f00d1.tiff
+        MFGTMP_261104130001_B09f00d0.png  ->  B09\MFGTMP_261104130001_B09f00d0.png
+
+    Easiest use: copy the script into the folder with the images, then
+    right-click it > Run with PowerShell. It sorts the folder it sits in.
 
     Rules
-      - Only files directly inside -Path are processed (subfolders are ignored).
+      - Only files directly inside the folder are processed (subfolders are ignored).
       - Files without a recognisable well ID are left where they are and listed.
       - A file that already exists in the well folder is never overwritten (skipped).
       - Run with -WhatIf first to preview without moving anything.
@@ -17,53 +20,79 @@
     Compatible with Windows PowerShell 2.0 (Windows 7) and later.
 
 .PARAMETER Path
-    Folder containing the images. Default: current folder.
+    Folder containing the images. Default: the folder the script is in
+    (or the current folder when the code is pasted into a console).
 
 .PARAMETER Extensions
-    File extensions to process. Default: .tif, .tiff
+    File extensions to process. Default: .tif, .tiff, .png, .jpg, .jpeg, .C01
+
+.PARAMETER NoPause
+    Do not wait for Enter at the end (for use from another script or a scheduled task).
 
 .EXAMPLE
-    .\Group-ImagesByWell.ps1 -Path "D:\Exports\Plate1" -WhatIf
-    Preview only: lists what would be moved.
+    .\Group-ImagesByWell.ps1 -WhatIf
+    Preview only, in the script's own folder: lists what would be moved.
 
 .EXAMPLE
     .\Group-ImagesByWell.ps1 -Path "D:\Exports\Plate1"
-    Does the move.
+    Sorts another folder.
+
+.EXAMPLE
+    .\Group-ImagesByWell.ps1 -Extensions .png
+    Sorts only the PNG files.
 
 .NOTES
     If Windows blocks the script ("running scripts is disabled"), launch it with:
-    powershell -ExecutionPolicy Bypass -File .\Group-ImagesByWell.ps1 -Path "D:\Exports\Plate1"
+    powershell -ExecutionPolicy Bypass -File .\Group-ImagesByWell.ps1
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [Parameter(Position = 0)]
-    [string]$Path = (Get-Location).Path,
+    [string]$Path,
 
-    [string[]]$Extensions = @('.tif', '.tiff')
+    [string[]]$Extensions = @('.tif', '.tiff', '.png', '.jpg', '.jpeg', '.c01'),
+
+    [switch]$NoPause
 )
 
 # --- File name pattern -------------------------------------------------------
 # <plate>_<well>f<field>d<channel>
 #   plate   : everything before the last "_<well>f..d.." block (MFGTMP_261104130001)
-#   well    : 1-2 letters + 2 digits (A04; also AF48 for 1536-well plates)
+#   well    : 1-2 letters + 2 digits (B09; also AF48 for 1536-well plates)
 #   field   : f00, f01, ...
 #   channel : d0, d1, ...
 $pattern = '^(?<plate>.+)_(?<well>[A-Za-z]{1,2}\d{2})f\d+d\d+'
 
+# Started by double-click / "Run with PowerShell" (the script is on the PowerShell
+# command line)? Then keep the window open at the end so the summary can be read.
+$scriptFile = $MyInvocation.MyCommand.Path
+$launchedDirectly = $false
+if ($scriptFile -and $Host.Name -eq 'ConsoleHost') {
+    $launchedDirectly = (@([Environment]::GetCommandLineArgs()) -join ' ') -like "*$(Split-Path -Leaf $scriptFile)*"
+}
+function Finish([int]$code) {
+    if ($launchedDirectly -and -not $NoPause) { [void](Read-Host "Press Enter to close") }
+    exit $code
+}
+
 # --- Checks ------------------------------------------------------------------
+if (-not $Path) {
+    if ($scriptFile) { $Path = Split-Path -Parent $scriptFile }   # the script's own folder
+    else             { $Path = (Get-Location).Path }              # code pasted into a console
+}
 if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
-    Write-Error "Folder not found: $Path"
-    exit 1
+    Write-Host "Folder not found: $Path" -ForegroundColor Red
+    Finish 1
 }
 $Path   = (Resolve-Path -LiteralPath $Path).ProviderPath
-$extSet = $Extensions | ForEach-Object { $_.ToLower() }
+$extSet = $Extensions | ForEach-Object { $e = $_.ToLower(); if ($e -notlike '.*') { $e = ".$e" }; $e }
 
 $files = @(Get-ChildItem -LiteralPath $Path |
            Where-Object { -not $_.PSIsContainer -and ($extSet -contains $_.Extension.ToLower()) })
 
 if ($files.Count -eq 0) {
-    Write-Host "No $($Extensions -join '/') files found in $Path"
-    exit 0
+    Write-Host "No $($extSet -join ' / ') files found in $Path"
+    Finish 0
 }
 
 # --- Main loop ---------------------------------------------------------------
@@ -106,6 +135,7 @@ foreach ($file in $files) {
             $moved++
         }
         catch {
+            # Usually the file is open in another program (Fiji, HCS Studio...).
             Write-Warning "Failed to move $($file.Name): $($_.Exception.Message)"
             $failed++
             continue
@@ -143,4 +173,6 @@ if ($unmatched.Count) {
 # Files per well, in plate order (A01, A02, ... B01 ...)
 $perWell.GetEnumerator() | Sort-Object Name |
     Format-Table @{ Label = 'Well'; Expression = { $_.Name } },
-                 @{ Label = 'Files'; Expression = { $_.Value } } -AutoSize
+                 @{ Label = 'Files'; Expression = { $_.Value } } -AutoSize | Out-Host
+
+Finish 0
