@@ -20,6 +20,32 @@
   var lastHomeHash = "#/";
   var homeScroll = 0;
 
+  // ---------- theme switch (Light / Dark / Auto) ----------
+  // index.html applies the saved theme before the page is drawn; this wires up the buttons.
+  (function () {
+    var root = document.documentElement;
+    var mq = window.matchMedia("(prefers-color-scheme: light)");
+    var pref = "dark";
+    try { pref = localStorage.getItem("theme") || "dark"; } catch (e) {}
+    function apply() {
+      var light = pref === "light" || (pref === "auto" && mq.matches);
+      root.setAttribute("data-theme", light ? "light" : "dark");
+      document.querySelectorAll("#themeSwitch [data-theme-pref]").forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-pref") === pref));
+      });
+    }
+    var sw = document.getElementById("themeSwitch");
+    if (sw) sw.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-theme-pref]");
+      if (!b) return;
+      pref = b.getAttribute("data-theme-pref");
+      try { localStorage.setItem("theme", pref); } catch (err) {}
+      apply();
+    });
+    if (mq.addEventListener) mq.addEventListener("change", function () { if (pref === "auto") apply(); });
+    apply();
+  })();
+
   // ---------- helpers ----------
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
