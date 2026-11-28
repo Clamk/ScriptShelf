@@ -451,6 +451,46 @@
       "example": false,
       "created": null,
       "added": "2026-11-28"
+    },
+    {
+      "id": "excel-en-fr-functions",
+      "name": "Excel functions, English ⇄ French",
+      "category": "html",
+      "language": "HTML / JavaScript",
+      "summary": "Searchable list of 515 Excel functions with their English and French names; click a name to copy it.",
+      "description": "A single HTML page for working with French and English versions of Excel. It lists 515 Excel functions with the English name, the French (fr-FR) name, a category and a one-line description. Typing in the search box finds a function by either name, ignoring accents, dots and underscores (so ecart type finds ECARTYPE), and optionally by description (round, lookup). Category buttons narrow the list, and compatibility functions kept for pre-2010 workbooks can be hidden. Clicking a name copies it. Tags mark functions that need Excel 2021 / Microsoft 365, old compatibility functions, and very recent functions whose French name could not be confirmed. Three tips at the top cover separators (; and , in French Excel), the #NOM? error and the fact that workbooks translate themselves between language versions. The two option checkboxes are remembered in the browser.",
+      "tags": [
+        "excel",
+        "french",
+        "translation",
+        "functions",
+        "reference",
+        "browser"
+      ],
+      "path": "scripts/html/excel-en-fr-functions/Excel_EN-FR_Functions.html",
+      "extension": ".html",
+      "supporting_files": [],
+      "versions": [],
+      "requirements": [
+        "A modern web browser",
+        "Internet connection only for the Public Sans and JetBrains Mono fonts from Google Fonts; without it the page works with system fonts"
+      ],
+      "usage": [
+        "Download Excel_EN-FR_Functions.html and double-click it to open it in the browser.",
+        "Type part of a function name in either language (e.g. RECHERCHEV or vlookup), or a word from the description.",
+        "Click a name to copy it, then paste it into Excel. Press / to jump to the search box and Esc to clear it."
+      ],
+      "inputs": [],
+      "outputs": [],
+      "warnings": [
+        "French names marked check (for example BYROW, MAP, REGEXTEST, TRANSLATE, TRIMRANGE) are recent functions whose French name could not be confirmed; test them in your Excel.",
+        "Copying a name needs clipboard access; if the browser blocks it, the name is selected so it can be copied with Ctrl+C.",
+        "Only function names are translated: separators also change (; between arguments and , for decimals in French Excel)."
+      ],
+      "tested_on": null,
+      "example": false,
+      "created": null,
+      "added": "2026-11-28"
     }
   ]
 }

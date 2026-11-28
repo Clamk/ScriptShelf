@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light}
+body{margin:0;font-size:14px}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+<title>Excel EN ⇄ FR Functions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Public+Sans:wght@400;600;800&display=swap">
+<style>
+/* Layout: sticky search band on top, then a ledger-like list of rows (EN | FR | category | description), stacking on phones. */
+:root {
+  --bg: #f6f8f6;
+  --surface: #ffffff;
+  --fg: #17211c;
+  --muted: #5b6a62;
+  --line: #dde4df;
+  --accent: #127a52;
+  --accent-soft: #e2f1ea;
+  --warn: #9a5b00;
+  --warn-soft: #fbefd9;
+  --font-ui: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-fn: "JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111613; --surface: #18201b; --fg: #e3ebe6; --muted: #93a39a;
+    --line: #2a352f; --accent: #4fcf97; --accent-soft: #1d3329;
+    --warn: #f0b456; --warn-soft: #3a2c14; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111613; --surface: #18201b; --fg: #e3ebe6; --muted: #93a39a;
+  --line: #2a352f; --accent: #4fcf97; --accent-soft: #1d3329;
+  --warn: #f0b456; --warn-soft: #3a2c14; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+header.top .wrap { padding-block: 16px 14px; display: grid; gap: 12px; }
+.titlebar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+h1 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
+h1 .arrow { color: var(--accent); font-family: var(--font-fn); font-weight: 700; padding: 0 2px; }
+.count { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+
+.searchrow { display: flex; gap: 8px; align-items: center; }
+.formulabar { flex: 1; min-width: 0; display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
+.formulabar:focus-within { border-color: var(--accent); }
+.fx { font-family: var(--font-fn); font-style: italic; font-weight: 700; color: var(--muted); padding: 0 10px; border-right: 1px solid var(--line); align-self: stretch; display: flex; align-items: center; }
+#q { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font-family: var(--font-fn); font-size: 1rem; padding: 11px 10px; outline: none; }
+#clear { border: 0; background: transparent; color: var(--muted); font-size: 1.1rem; padding: 0 12px; cursor: pointer; align-self: stretch; }
+#clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.chip { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 600 0.8rem var(--font-ui); padding: 5px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.chip:focus-visible, .copy:focus-visible, .toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip .n { opacity: 0.65; font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+.opts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: var(--muted); align-items: center; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.toggle input { accent-color: var(--accent); }
+
+main .wrap { padding-block: 14px 40px; display: grid; gap: 14px; }
+.tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.tip { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 0.85rem; color: var(--muted); }
+.tip b { color: var(--fg); }
+.tip code { font-family: var(--font-fn); font-size: 0.82rem; color: var(--fg); background: var(--accent-soft); padding: 1px 4px; border-radius: 3px; white-space: nowrap; }
+
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.head, .row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) 118px minmax(0, 2fr); gap: 12px; padding: 9px 14px; align-items: center; }
+.head { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; background: var(--bg); border-bottom: 1px solid var(--line); }
+.row { border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row:hover { background: var(--accent-soft); }
+.name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.copy { font-family: var(--font-fn); font-weight: 700; font-size: 0.9rem; color: var(--fg); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 5px; cursor: copy; text-align: left; overflow-wrap: anywhere; }
+.copy:hover { border-color: var(--line); background: var(--surface); }
+.fr .copy { color: var(--accent); }
+.copy.done { border-color: var(--accent); }
+.lang { display: none; font-size: 0.68rem; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; width: 22px; flex: none; }
+.cat { font-size: 0.78rem; color: var(--muted); }
+.desc { font-size: 0.86rem; color: var(--muted); min-width: 0; }
+.tag { display: inline-block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: 1px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.tag.old { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.tag.u { background: var(--warn-soft); color: var(--warn); }
+mark { background: var(--warn-soft); color: inherit; border-radius: 2px; }
+.empty { padding: 28px 14px; text-align: center; color: var(--muted); }
+.more { padding: 12px 14px; text-align: center; }
+.more button { font: 600 0.85rem var(--font-ui); color: var(--accent); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+footer { font-size: 0.78rem; color: var(--muted); }
+
+@media (max-width: 700px) {
+  .head { display: none; }
+  .row { grid-template-columns: 1fr; gap: 2px; padding: 10px 12px; }
+  .lang { display: inline-block; }
+  .cat { order: 4; }
+  .desc { order: 3; }
+}
+@media (prefers-reduced-motion: no-preference) { .copy { transition: border-color .15s, background .15s; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="titlebar">
+      <h1>Excel functions <span class="arrow">EN ⇄ FR</span></h1>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="searchrow">
+      <label class="formulabar" for="q">
+        <span class="fx">fx</span>
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="RECHERCHEV, vlookup, écart type, round…" autofocus>
+        <button id="clear" type="button" aria-label="Clear search" hidden>×</button>
+      </label>
+    </div>
+    <div class="chips" id="chips" role="toolbar" aria-label="Filter by category"></div>
+    <div class="opts">
+      <label class="toggle"><input type="checkbox" id="showOld" checked> Show compatibility (pre-2010) functions</label>
+      <label class="toggle"><input type="checkbox" id="descSearch" checked> Also search descriptions</label>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="tips">
+      <div class="tip"><b>Separators.</b> French Excel uses <code>;</code> between arguments and <code>,</code> for decimals: <code>=ARRONDI(A1;2)</code> vs <code>=ROUND(A1,2)</code>. Booleans are <code>VRAI</code> / <code>FAUX</code>.</div>
+      <div class="tip"><b>#NOM? error</b> means Excel doesn't recognise the name: usually an English name typed in French Excel. Click any name below to copy it.</div>
+      <div class="tip"><b>Files are portable.</b> Excel stores formulas in English internally, so a workbook made in French opens translated in English Excel, and vice versa.</div>
+    </div>
+
+    <div class="list" id="list" aria-live="polite">
+      <div class="head"><span>English</span><span>Français</span><span>Category</span><span>What it does</span></div>
+      <div id="rows"></div>
+    </div>
+
+    <footer>
+      Names follow Microsoft's French (fr-FR) localisation. <span class="tag">365</span> = Excel 2021 / Microsoft 365 and later. <span class="tag old">compat</span> = kept for old workbooks, newer equivalent exists. <span class="tag u">check</span> = very recent function whose French name could not be confirmed; test it in your Excel.
+    </footer>
+  </div>
+</main>
+
+<script>
+// Data: EN|FR|category|description|flags  (flags: n = new 2021+/365, c = compatibility, u = FR name unconfirmed)
+const RAW = `
+ABS|ABS|Math|Absolute value of a number|
+ACOS|ACOS|Math|Arccosine of a number|
+ACOSH|ACOSH|Math|Inverse hyperbolic cosine|
+ACOT|ACOT|Math|Arccotangent of a number|
+ACOTH|ACOTH|Math|Inverse hyperbolic cotangent|
+AGGREGATE|AGREGAT|Math|Sum, average, count… that can ignore errors and hidden rows|
+ARABIC|CHIFFRE.ARABE|Math|Converts a Roman numeral to a number|
+ASIN|ASIN|Math|Arcsine of a number|
+ASINH|ASINH|Math|Inverse hyperbolic sine|
+ATAN|ATAN|Math|Arctangent of a number|
+ATAN2|ATAN2|Math|Arctangent from x and y coordinates|
+ATANH|ATANH|Math|Inverse hyperbolic tangent|
+BASE|BASE|Math|Converts a number to text in another base (radix)|
+CEILING.MATH|PLAFOND.MATH|Math|Rounds up to the nearest integer or multiple|
+CEILING.PRECISE|PLAFOND.PRECIS|Math|Rounds up to a multiple, whatever the sign|
+COMBIN|COMBIN|Math|Number of combinations (n choose k)|
+COMBINA|COMBINA|Math|Number of combinations with repetition|
+COS|COS|Math|Cosine of an angle|
+COSH|COSH|Math|Hyperbolic cosine|
+COT|COT|Math|Cotangent of an angle|
+COTH|COTH|Math|Hyperbolic cotangent|
+CSC|CSC|Math|Cosecant of an angle|
+CSCH|CSCH|Math|Hyperbolic cosecant|
+DECIMAL|DECIMAL|Math|Converts text in a given base to a decimal number|
+DEGREES|DEGRES|Math|Converts radians to degrees|
+EVEN|PAIR|Math|Rounds up to the nearest even integer|
+EXP|EXP|Math|e raised to a power|
+FACT|FACT|Math|Factorial of a number|
+FACTDOUBLE|FACTDOUBLE|Math|Double factorial (n!!)|
+FLOOR.MATH|PLANCHER.MATH|Math|Rounds down to the nearest integer or multiple|
+FLOOR.PRECISE|PLANCHER.PRECIS|Math|Rounds down to a multiple, whatever the sign|
+GCD|PGCD|Math|Greatest common divisor|
+INT|ENT|Math|Rounds down to the nearest integer|
+ISO.CEILING|ISO.PLAFOND|Math|Rounds up to a multiple (ISO standard)|
+LCM|PPCM|Math|Least common multiple|
+LN|LN|Math|Natural logarithm|
+LOG|LOG|Math|Logarithm in a chosen base|
+LOG10|LOG10|Math|Base-10 logarithm|
+MDETERM|DETERMAT|Math|Determinant of a matrix|
+MINVERSE|INVERSEMAT|Math|Inverse of a matrix|
+MMULT|PRODUITMAT|Math|Matrix product of two arrays|
+MOD|MOD|Math|Remainder after division|
+MROUND|ARRONDI.AU.MULTIPLE|Math|Rounds to the nearest multiple|
+MULTINOMIAL|MULTINOMIALE|Math|Multinomial of a set of numbers|
+MUNIT|MATRICE.UNITAIRE|Math|Identity matrix of a given size|
+ODD|IMPAIR|Math|Rounds up to the nearest odd integer|
+PERCENTOF|POURCENTAGE.DE|Math|Sum of a subset divided by the sum of all values|nu
+PI|PI|Math|The value of pi|
+POWER|PUISSANCE|Math|Number raised to a power|
+PRODUCT|PRODUIT|Math|Multiplies its arguments|
+QUOTIENT|QUOTIENT|Math|Integer part of a division|
+RADIANS|RADIANS|Math|Converts degrees to radians|
+RAND|ALEA|Math|Random number between 0 and 1|
+RANDARRAY|TABLEAU.ALEAT|Math|Array of random numbers|n
+RANDBETWEEN|ALEA.ENTRE.BORNES|Math|Random integer between two bounds|
+ROMAN|ROMAIN|Math|Converts a number to Roman numerals|
+ROUND|ARRONDI|Math|Rounds to a number of digits|
+ROUNDDOWN|ARRONDI.INF|Math|Rounds toward zero|
+ROUNDUP|ARRONDI.SUP|Math|Rounds away from zero|
+SEC|SEC|Math|Secant of an angle|
+SECH|SECH|Math|Hyperbolic secant|
+SEQUENCE|SEQUENCE|Math|List of sequential numbers in an array|n
+SERIESSUM|SOMME.SERIES|Math|Sum of a power series|
+SIGN|SIGNE|Math|Sign of a number (1, 0 or −1)|
+SIN|SIN|Math|Sine of an angle|
+SINH|SINH|Math|Hyperbolic sine|
+SQRT|RACINE|Math|Square root|
+SQRTPI|RACINE.PI|Math|Square root of (number × pi)|
+SUBTOTAL|SOUS.TOTAL|Math|Subtotal that can ignore hidden rows|
+SUM|SOMME|Math|Adds numbers|
+SUMIF|SOMME.SI|Math|Adds cells that meet one criterion|
+SUMIFS|SOMME.SI.ENS|Math|Adds cells that meet several criteria|
+SUMPRODUCT|SOMMEPROD|Math|Sum of the products of matching items|
+SUMSQ|SOMME.CARRES|Math|Sum of squares|
+SUMX2MY2|SOMME.X2MY2|Math|Sum of differences of squares of two arrays|
+SUMX2PY2|SOMME.X2PY2|Math|Sum of sums of squares of two arrays|
+SUMXMY2|SOMME.XMY2|Math|Sum of squared differences of two arrays|
+TAN|TAN|Math|Tangent of an angle|
+TANH|TANH|Math|Hyperbolic tangent|
+TRUNC|TRONQUE|Math|Truncates to an integer or given digits|
+CEILING|PLAFOND|Math|Rounds up to a multiple (old version)|c
+FLOOR|PLANCHER|Math|Rounds down to a multiple (old version)|c
+AVEDEV|ECART.MOYEN|Statistics|Average of absolute deviations from the mean|
+AVERAGE|MOYENNE|Statistics|Arithmetic mean|
+AVERAGEA|AVERAGEA|Statistics|Mean including text and logical values|
+AVERAGEIF|MOYENNE.SI|Statistics|Mean of cells meeting one criterion|
+AVERAGEIFS|MOYENNE.SI.ENS|Statistics|Mean of cells meeting several criteria|
+BETA.DIST|LOI.BETA.N|Statistics|Beta distribution|
+BETA.INV|BETA.INVERSE.N|Statistics|Inverse of the beta distribution|
+BINOM.DIST|LOI.BINOMIALE.N|Statistics|Binomial distribution probability|
+BINOM.DIST.RANGE|LOI.BINOMIALE.SERIE|Statistics|Probability of a range of binomial outcomes|
+BINOM.INV|LOI.BINOMIALE.INVERSE|Statistics|Smallest value where binomial CDF ≥ criterion|
+CHISQ.DIST|LOI.KHIDEUX.N|Statistics|Chi-squared distribution|
+CHISQ.DIST.RT|LOI.KHIDEUX.DROITE|Statistics|Right-tailed chi-squared probability|
+CHISQ.INV|LOI.KHIDEUX.INVERSE|Statistics|Inverse of the chi-squared distribution|
+CHISQ.INV.RT|LOI.KHIDEUX.INVERSE.DROITE|Statistics|Inverse of right-tailed chi-squared|
+CHISQ.TEST|CHISQ.TEST|Statistics|Chi-squared test of independence|
+CONFIDENCE.NORM|INTERVALLE.CONFIANCE.NORMAL|Statistics|Confidence interval half-width (normal)|
+CONFIDENCE.T|INTERVALLE.CONFIANCE.STUDENT|Statistics|Confidence interval half-width (Student's t)|
+CORREL|COEFFICIENT.CORRELATION|Statistics|Correlation coefficient between two data sets|
+COUNT|NB|Statistics|Counts cells containing numbers|
+COUNTA|NBVAL|Statistics|Counts non-empty cells|
+COUNTBLANK|NB.VIDE|Statistics|Counts empty cells|
+COUNTIF|NB.SI|Statistics|Counts cells meeting one criterion|
+COUNTIFS|NB.SI.ENS|Statistics|Counts cells meeting several criteria|
+COVARIANCE.P|COVARIANCE.PEARSON|Statistics|Population covariance|
+COVARIANCE.S|COVARIANCE.STANDARD|Statistics|Sample covariance|
+DEVSQ|SOMME.CARRES.ECARTS|Statistics|Sum of squared deviations from the mean|
+EXPON.DIST|LOI.EXPONENTIELLE.N|Statistics|Exponential distribution|
+F.DIST|LOI.F.N|Statistics|F probability distribution|
+F.DIST.RT|LOI.F.DROITE|Statistics|Right-tailed F distribution|
+F.INV|INVERSE.LOI.F.N|Statistics|Inverse of the F distribution|
+F.INV.RT|INVERSE.LOI.F.DROITE|Statistics|Inverse of right-tailed F distribution|
+F.TEST|F.TEST|Statistics|F-test (compares two variances)|
+FISHER|FISHER|Statistics|Fisher transformation|
+FISHERINV|FISHER.INVERSE|Statistics|Inverse Fisher transformation|
+FORECAST.ETS|PREVISION.ETS|Statistics|Forecast with exponential smoothing|
+FORECAST.ETS.CONFINT|PREVISION.ETS.CONFINT|Statistics|Confidence interval of an ETS forecast|
+FORECAST.ETS.SEASONALITY|PREVISION.ETS.CARACTERESAISONNIER|Statistics|Detected seasonal period length|
+FORECAST.ETS.STAT|PREVISION.ETS.STAT|Statistics|Statistics of an ETS forecast|
+FORECAST.LINEAR|PREVISION.LINEAIRE|Statistics|Linear-trend forecast|
+FREQUENCY|FREQUENCE|Statistics|Frequency distribution (histogram bins)|
+GAMMA|GAMMA|Statistics|Gamma function value|
+GAMMA.DIST|LOI.GAMMA.N|Statistics|Gamma distribution|
+GAMMA.INV|LOI.GAMMA.INVERSE.N|Statistics|Inverse of the gamma distribution|
+GAMMALN|LNGAMMA|Statistics|Natural log of the gamma function|
+GAMMALN.PRECISE|LNGAMMA.PRECIS|Statistics|Natural log of gamma (precise)|
+GAUSS|GAUSS|Statistics|0.5 less than the standard normal CDF|
+GEOMEAN|MOYENNE.GEOMETRIQUE|Statistics|Geometric mean|
+GROWTH|CROISSANCE|Statistics|Values along an exponential trend|
+HARMEAN|MOYENNE.HARMONIQUE|Statistics|Harmonic mean|
+HYPGEOM.DIST|LOI.HYPERGEOMETRIQUE.N|Statistics|Hypergeometric distribution|
+INTERCEPT|ORDONNEE.ORIGINE|Statistics|Intercept of the linear regression line|
+KURT|KURTOSIS|Statistics|Kurtosis of a data set|
+LARGE|GRANDE.VALEUR|Statistics|k-th largest value|
+LINEST|DROITEREG|Statistics|Linear regression statistics|
+LOGEST|LOGREG|Statistics|Exponential regression statistics|
+LOGNORM.DIST|LOI.LOGNORMALE.N|Statistics|Lognormal distribution|
+LOGNORM.INV|LOI.LOGNORMALE.INVERSE.N|Statistics|Inverse of the lognormal distribution|
+MAX|MAX|Statistics|Largest value|
+MAXA|MAXA|Statistics|Largest value including text and logicals|
+MAXIFS|MAX.SI.ENS|Statistics|Largest value meeting criteria|
+MEDIAN|MEDIANE|Statistics|Median|
+MIN|MIN|Statistics|Smallest value|
+MINA|MINA|Statistics|Smallest value including text and logicals|
+MINIFS|MIN.SI.ENS|Statistics|Smallest value meeting criteria|
+MODE.MULT|MODE.MULTIPLE|Statistics|All most-frequent values (vertical array)|
+MODE.SNGL|MODE.SIMPLE|Statistics|Most frequent value|
+NEGBINOM.DIST|LOI.BINOMIALE.NEG.N|Statistics|Negative binomial distribution|
+NORM.DIST|LOI.NORMALE.N|Statistics|Normal distribution|
+NORM.INV|LOI.NORMALE.INVERSE.N|Statistics|Inverse of the normal distribution|
+NORM.S.DIST|LOI.NORMALE.STANDARD.N|Statistics|Standard normal distribution|
+NORM.S.INV|LOI.NORMALE.STANDARD.INVERSE.N|Statistics|Inverse of the standard normal distribution|
+PEARSON|PEARSON|Statistics|Pearson correlation coefficient|
+PERCENTILE.EXC|CENTILE.EXCLURE|Statistics|k-th percentile, 0 and 1 excluded|
+PERCENTILE.INC|CENTILE.INCLURE|Statistics|k-th percentile, 0 and 1 included|
+PERCENTRANK.EXC|RANG.POURCENTAGE.EXCLURE|Statistics|Percent rank, 0 and 1 excluded|
+PERCENTRANK.INC|RANG.POURCENTAGE.INCLURE|Statistics|Percent rank, 0 and 1 included|
+PERMUT|PERMUTATION|Statistics|Number of permutations|
+PERMUTATIONA|PERMUTATIONA|Statistics|Permutations with repetition|
+PHI|PHI|Statistics|Standard normal density value|
+POISSON.DIST|LOI.POISSON.N|Statistics|Poisson distribution|
+PROB|PROBABILITE|Statistics|Probability that values fall between limits|
+QUARTILE.EXC|QUARTILE.EXCLURE|Statistics|Quartile, 0 and 1 excluded|
+QUARTILE.INC|QUARTILE.INCLURE|Statistics|Quartile, 0 and 1 included|
+RANK.AVG|MOYENNE.RANG|Statistics|Rank; ties get the average rank|
+RANK.EQ|EQUATION.RANG|Statistics|Rank; ties get the top rank|
+RSQ|COEFFICIENT.DETERMINATION|Statistics|R² of a linear regression|
+SKEW|COEFFICIENT.ASYMETRIE|Statistics|Skewness of a distribution|
+SKEW.P|COEFFICIENT.ASYMETRIE.P|Statistics|Skewness based on a population|
+SLOPE|PENTE|Statistics|Slope of the linear regression line|
+SMALL|PETITE.VALEUR|Statistics|k-th smallest value|
+STANDARDIZE|CENTREE.REDUITE|Statistics|Z-score (centred, reduced value)|
+STDEV.P|ECARTYPE.PEARSON|Statistics|Standard deviation of a population|
+STDEV.S|ECARTYPE.STANDARD|Statistics|Standard deviation of a sample|
+STDEVA|STDEVA|Statistics|Sample SD including text and logicals|
+STDEVPA|STDEVPA|Statistics|Population SD including text and logicals|
+STEYX|ERREUR.TYPE.XY|Statistics|Standard error of predicted y in regression|
+T.DIST|LOI.STUDENT.N|Statistics|Student's t distribution (left-tailed)|
+T.DIST.2T|LOI.STUDENT.BILATERALE|Statistics|Two-tailed Student's t distribution|
+T.DIST.RT|LOI.STUDENT.DROITE|Statistics|Right-tailed Student's t distribution|
+T.INV|LOI.STUDENT.INVERSE.N|Statistics|Inverse of Student's t (left-tailed)|
+T.INV.2T|LOI.STUDENT.INVERSE.BILATERALE|Statistics|Inverse of two-tailed Student's t|
+T.TEST|T.TEST|Statistics|Student's t-test p-value|
+TREND|TENDANCE|Statistics|Values along a linear trend|
+TRIMMEAN|MOYENNE.REDUITE|Statistics|Mean excluding a share of extreme values|
+VAR.P|VAR.P.N|Statistics|Variance of a population|
+VAR.S|VAR.S|Statistics|Variance of a sample|
+VARA|VARA|Statistics|Sample variance including text and logicals|
+VARPA|VARPA|Statistics|Population variance including text and logicals|
+WEIBULL.DIST|LOI.WEIBULL.N|Statistics|Weibull distribution|
+Z.TEST|Z.TEST|Statistics|One-tailed z-test p-value|
+BETADIST|LOI.BETA|Statistics|Beta distribution (old version)|c
+BETAINV|BETA.INVERSE|Statistics|Inverse beta (old version)|c
+BINOMDIST|LOI.BINOMIALE|Statistics|Binomial distribution (old version)|c
+CHIDIST|LOI.KHIDEUX|Statistics|Chi-squared distribution (old version)|c
+CHIINV|KHIDEUX.INVERSE|Statistics|Inverse chi-squared (old version)|c
+CHITEST|TEST.KHIDEUX|Statistics|Chi-squared test (old version)|c
+CONFIDENCE|INTERVALLE.CONFIANCE|Statistics|Confidence interval (old version)|c
+COVAR|COVARIANCE|Statistics|Covariance (old version)|c
+CRITBINOM|CRITERE.LOI.BINOMIALE|Statistics|Binomial criterion (old version)|c
+EXPONDIST|LOI.EXPONENTIELLE|Statistics|Exponential distribution (old version)|c
+FDIST|LOI.F|Statistics|F distribution (old version)|c
+FINV|INVERSE.LOI.F|Statistics|Inverse F (old version)|c
+FORECAST|PREVISION|Statistics|Linear forecast (old version)|c
+FTEST|TEST.F|Statistics|F-test (old version)|c
+GAMMADIST|LOI.GAMMA|Statistics|Gamma distribution (old version)|c
+GAMMAINV|LOI.GAMMA.INVERSE|Statistics|Inverse gamma (old version)|c
+HYPGEOMDIST|LOI.HYPERGEOMETRIQUE|Statistics|Hypergeometric distribution (old version)|c
+LOGINV|LOI.LOGNORMALE.INVERSE|Statistics|Inverse lognormal (old version)|c
+LOGNORMDIST|LOI.LOGNORMALE|Statistics|Lognormal distribution (old version)|c
+MODE|MODE|Statistics|Most frequent value (old version)|c
+NEGBINOMDIST|LOI.BINOMIALE.NEG|Statistics|Negative binomial (old version)|c
+NORMDIST|LOI.NORMALE|Statistics|Normal distribution (old version)|c
+NORMINV|LOI.NORMALE.INVERSE|Statistics|Inverse normal (old version)|c
+NORMSDIST|LOI.NORMALE.STANDARD|Statistics|Standard normal (old version)|c
+NORMSINV|LOI.NORMALE.STANDARD.INVERSE|Statistics|Inverse standard normal (old version)|c
+PERCENTILE|CENTILE|Statistics|Percentile (old version)|c
+PERCENTRANK|RANG.POURCENTAGE|Statistics|Percent rank (old version)|c
+POISSON|LOI.POISSON|Statistics|Poisson distribution (old version)|c
+QUARTILE|QUARTILE|Statistics|Quartile (old version)|c
+RANK|RANG|Statistics|Rank of a number (old version)|c
+STDEV|ECARTYPE|Statistics|Sample standard deviation (old version)|c
+STDEVP|ECARTYPEP|Statistics|Population standard deviation (old version)|c
+TDIST|LOI.STUDENT|Statistics|Student's t distribution (old version)|c
+TINV|LOI.STUDENT.INVERSE|Statistics|Inverse Student's t (old version)|c
+TTEST|TEST.STUDENT|Statistics|Student's t-test (old version)|c
+VAR|VAR|Statistics|Sample variance (old version)|c
+VARP|VAR.P|Statistics|Population variance (old version)|c
+WEIBULL|LOI.WEIBULL|Statistics|Weibull distribution (old version)|c
+ZTEST|TEST.Z|Statistics|z-test (old version)|c
+ADDRESS|ADRESSE|Lookup|Cell address as text from row and column numbers|
+AREAS|ZONES|Lookup|Number of areas in a reference|
+CHOOSE|CHOISIR|Lookup|Picks a value from a list by position|
+CHOOSECOLS|CHOISIRCOLS|Lookup|Returns chosen columns of an array|n
+CHOOSEROWS|CHOISIRLIGNES|Lookup|Returns chosen rows of an array|n
+COLUMN|COLONNE|Lookup|Column number of a reference|
+COLUMNS|COLONNES|Lookup|Number of columns in a reference|
+DROP|EXCLURE|Lookup|Removes rows or columns from an array's start or end|n
+EXPAND|DEVELOPPER|Lookup|Pads an array to given dimensions|n
+FILTER|FILTRE|Lookup|Filters a range by criteria|n
+FORMULATEXT|FORMULETEXTE|Lookup|Shows a cell's formula as text|
+GETPIVOTDATA|LIREDONNEESTABCROISDYNAMIQUE|Lookup|Reads a value from a pivot table|
+GROUPBY|GROUPER.PAR|Lookup|Groups and aggregates rows (pivot-style)|n
+HLOOKUP|RECHERCHEH|Lookup|Looks up in the first row, returns from a lower row|
+HSTACK|ASSEMB.H|Lookup|Stacks arrays side by side|n
+HYPERLINK|LIEN_HYPERTEXTE|Lookup|Creates a clickable link|
+IMAGE|IMAGE|Lookup|Inserts an image from a URL into a cell|n
+INDEX|INDEX|Lookup|Value at a given row and column of a range|
+INDIRECT|INDIRECT|Lookup|Reference built from text|
+LOOKUP|RECHERCHE|Lookup|Looks up in a vector or array|
+MATCH|EQUIV|Lookup|Position of a value in a range|
+OFFSET|DECALER|Lookup|Reference shifted from a starting cell|
+PIVOTBY|PIVOTER.PAR|Lookup|Groups by rows and columns, aggregates (pivot-style)|n
+ROW|LIGNE|Lookup|Row number of a reference|
+ROWS|LIGNES|Lookup|Number of rows in a reference|
+RTD|RTD|Lookup|Real-time data from a COM server|
+SORT|TRIER|Lookup|Sorts a range|n
+SORTBY|TRIERPAR|Lookup|Sorts a range by another range|n
+TAKE|PRENDRE|Lookup|Keeps rows or columns from an array's start or end|n
+TOCOL|DANSCOL|Lookup|Flattens an array into one column|n
+TOROW|DANSLIGNE|Lookup|Flattens an array into one row|n
+TRANSPOSE|TRANSPOSE|Lookup|Swaps rows and columns|
+TRIMRANGE|TRIMRANGE|Lookup|Trims empty edge rows and columns from a range|nu
+UNIQUE|UNIQUE|Lookup|List of unique values|n
+VLOOKUP|RECHERCHEV|Lookup|Looks up in the first column, returns from another column|
+VSTACK|ASSEMB.V|Lookup|Stacks arrays on top of each other|n
+WRAPCOLS|ORGA.COLS|Lookup|Wraps a list into columns|n
+WRAPROWS|ORGA.LIGNES|Lookup|Wraps a list into rows|n
+XLOOKUP|RECHERCHEX|Lookup|Modern lookup in any direction, exact match by default|n
+XMATCH|EQUIVX|Lookup|Modern MATCH, exact match by default|n
+AND|ET|Logical|TRUE if all arguments are TRUE|
+BYCOL|BYCOL|Logical|Applies a LAMBDA to each column|nu
+BYROW|BYROW|Logical|Applies a LAMBDA to each row|nu
+FALSE|FAUX|Logical|The logical value FALSE|
+IF|SI|Logical|Returns one value if a test is TRUE, another if FALSE|
+IFERROR|SIERREUR|Logical|Replacement value if a formula errors|
+IFNA|SI.NON.DISP|Logical|Replacement value if a formula returns #N/A|
+IFS|SI.CONDITIONS|Logical|First result whose condition is TRUE|n
+LAMBDA|LAMBDA|Logical|Creates a reusable custom function|n
+LET|LET|Logical|Names intermediate results inside a formula|n
+MAKEARRAY|MAKEARRAY|Logical|Builds an array by applying a LAMBDA|nu
+MAP|MAP|Logical|Applies a LAMBDA to each value of an array|nu
+NOT|NON|Logical|Reverses TRUE / FALSE|
+OR|OU|Logical|TRUE if any argument is TRUE|
+REDUCE|REDUCE|Logical|Accumulates an array into one value with a LAMBDA|nu
+SCAN|SCAN|Logical|Like REDUCE, but returns every intermediate value|nu
+SWITCH|SI.MULTIPLE|Logical|Returns the result matching a value from a list|
+TRUE|VRAI|Logical|The logical value TRUE|
+XOR|OUX|Logical|Exclusive OR|
+ARRAYTOTEXT|TABLEAU.EN.TEXTE|Text|Converts an array to text|n
+ASC|ASC|Text|Full-width to half-width characters (East Asian)|
+BAHTTEXT|BAHTTEXT|Text|Number as Thai text|
+CHAR|CAR|Text|Character from its code number|
+CLEAN|EPURAGE|Text|Removes non-printable characters|
+CODE|CODE|Text|Code number of the first character|
+CONCAT|CONCAT|Text|Joins text from ranges or strings|
+CONCATENATE|CONCATENER|Text|Joins text strings (older; prefer CONCAT)|
+DOLLAR|DEVISE|Text|Number as currency-formatted text|
+EXACT|EXACT|Text|TRUE if two texts are identical (case-sensitive)|
+FIND|TROUVE|Text|Position of text inside text (case-sensitive)|
+FINDB|TROUVERB|Text|FIND counting bytes (double-byte languages)|
+FIXED|CTXT|Text|Number as text with fixed decimals|
+LEFT|GAUCHE|Text|First characters of a text|
+LEFTB|GAUCHEB|Text|LEFT counting bytes|
+LEN|NBCAR|Text|Number of characters|
+LENB|LENB|Text|Number of bytes|
+LOWER|MINUSCULE|Text|Converts to lowercase|
+MID|STXT|Text|Characters from the middle of a text|
+MIDB|STXTB|Text|MID counting bytes|
+NUMBERVALUE|VALEURNOMBRE|Text|Text to number with chosen decimal/group separators|
+PHONETIC|PHONETIQUE|Text|Phonetic (furigana) characters|
+PROPER|NOMPROPRE|Text|Capitalises the first letter of each word|
+REGEXEXTRACT|REGEXEXTRACT|Text|Extracts text matching a regular expression|nu
+REGEXREPLACE|REGEXREPLACE|Text|Replaces text matching a regular expression|nu
+REGEXTEST|REGEXTEST|Text|TRUE if text matches a regular expression|nu
+REPLACE|REMPLACER|Text|Replaces characters at a position|
+REPLACEB|REMPLACERB|Text|REPLACE counting bytes|
+REPT|REPT|Text|Repeats text a number of times|
+RIGHT|DROITE|Text|Last characters of a text|
+RIGHTB|DROITEB|Text|RIGHT counting bytes|
+SEARCH|CHERCHE|Text|Position of text inside text (not case-sensitive, wildcards)|
+SEARCHB|CHERCHERB|Text|SEARCH counting bytes|
+SUBSTITUTE|SUBSTITUE|Text|Replaces specific text with new text|
+T|T|Text|Returns the text, or empty if not text|
+TEXT|TEXTE|Text|Formats a number as text|
+TEXTAFTER|TEXTE.APRES|Text|Text after a delimiter|n
+TEXTBEFORE|TEXTE.AVANT|Text|Text before a delimiter|n
+TEXTJOIN|JOINDRE.TEXTE|Text|Joins text with a delimiter|n
+TEXTSPLIT|FRACTIONNER.TEXTE|Text|Splits text into columns/rows by delimiters|n
+TRANSLATE|TRADUIRE|Text|Translates text between languages|nu
+TRIM|SUPPRESPACE|Text|Removes extra spaces|
+UNICHAR|UNICAR|Text|Character from its Unicode number|
+UNICODE|UNICODE|Text|Unicode number of the first character|
+UPPER|MAJUSCULE|Text|Converts to uppercase|
+VALUE|CNUM|Text|Converts text to a number|
+VALUETOTEXT|VALEUR.EN.TEXTE|Text|Converts any value to text|n
+DATE|DATE|Date & time|Date from year, month, day|
+DATEDIF|DATEDIF|Date & time|Difference between dates in days, months or years (undocumented)|
+DATEVALUE|DATEVAL|Date & time|Converts a date written as text to a date|
+DAY|JOUR|Date & time|Day of the month|
+DAYS|JOURS|Date & time|Number of days between two dates|
+DAYS360|JOURS360|Date & time|Days between dates on a 360-day year|
+EDATE|MOIS.DECALER|Date & time|Date a number of months before/after|
+EOMONTH|FIN.MOIS|Date & time|Last day of the month, n months away|
+HOUR|HEURE|Date & time|Hour of a time value|
+ISOWEEKNUM|NO.SEMAINE.ISO|Date & time|ISO week number|
+MINUTE|MINUTE|Date & time|Minute of a time value|
+MONTH|MOIS|Date & time|Month of a date|
+NETWORKDAYS|NB.JOURS.OUVRES|Date & time|Working days between two dates|
+NETWORKDAYS.INTL|NB.JOURS.OUVRES.INTL|Date & time|Working days with custom weekends|
+NOW|MAINTENANT|Date & time|Current date and time|
+SECOND|SECONDE|Date & time|Second of a time value|
+TIME|TEMPS|Date & time|Time from hour, minute, second|
+TIMEVALUE|TEMPSVAL|Date & time|Converts a time written as text to a time|
+TODAY|AUJOURDHUI|Date & time|Current date|
+WEEKDAY|JOURSEM|Date & time|Day of the week as a number|
+WEEKNUM|NO.SEMAINE|Date & time|Week number of the year|
+WORKDAY|SERIE.JOUR.OUVRE|Date & time|Date n working days away|
+WORKDAY.INTL|SERIE.JOUR.OUVRE.INTL|Date & time|Date n working days away, custom weekends|
+YEAR|ANNEE|Date & time|Year of a date|
+YEARFRAC|FRACTION.ANNEE|Date & time|Fraction of a year between two dates|
+CELL|CELLULE|Information|Information about a cell (format, address…)|
+ERROR.TYPE|TYPE.ERREUR|Information|Number for an error type|
+INFO|INFORMATIONS|Information|Information about the operating environment|
+ISBLANK|ESTVIDE|Information|TRUE if the cell is empty|
+ISERR|ESTERR|Information|TRUE if any error except #N/A|
+ISERROR|ESTERREUR|Information|TRUE if any error|
+ISEVEN|EST.PAIR|Information|TRUE if the number is even|
+ISFORMULA|ESTFORMULE|Information|TRUE if the cell contains a formula|
+ISLOGICAL|ESTLOGIQUE|Information|TRUE if the value is TRUE/FALSE|
+ISNA|ESTNA|Information|TRUE if the value is #N/A|
+ISNONTEXT|ESTNONTEXTE|Information|TRUE if the value is not text|
+ISNUMBER|ESTNUM|Information|TRUE if the value is a number|
+ISODD|EST.IMPAIR|Information|TRUE if the number is odd|
+ISOMITTED|ISOMITTED|Information|TRUE if a LAMBDA argument was left out|nu
+ISREF|ESTREF|Information|TRUE if the value is a reference|
+ISTEXT|ESTTEXTE|Information|TRUE if the value is text|
+N|N|Information|Value converted to a number|
+NA|NA|Information|Returns the #N/A error|
+SHEET|FEUILLE|Information|Sheet number of a reference|
+SHEETS|FEUILLES|Information|Number of sheets in a reference|
+STOCKHISTORY|HISTORIQUE.ACTIONS|Information|Historical prices of a financial instrument|n
+TYPE|TYPE|Information|Number for a value's data type|
+ACCRINT|INTERET.ACC|Financial|Accrued interest, periodic payments|
+ACCRINTM|INTERET.ACC.MAT|Financial|Accrued interest, paid at maturity|
+AMORDEGRC|AMORDEGRC|Financial|Depreciation with a coefficient (French system)|
+AMORLINC|AMORLINC|Financial|Linear depreciation (French system)|
+COUPDAYBS|NB.JOURS.COUPON.PREC|Financial|Days from coupon start to settlement|
+COUPDAYS|NB.JOURS.COUPONS|Financial|Days in the coupon period|
+COUPDAYSNC|NB.JOURS.COUPON.SUIV|Financial|Days from settlement to next coupon|
+COUPNCD|DATE.COUPON.SUIV|Financial|Next coupon date after settlement|
+COUPNUM|NB.COUPONS|Financial|Number of coupons to maturity|
+COUPPCD|DATE.COUPON.PREC|Financial|Previous coupon date before settlement|
+CUMIPMT|CUMUL.INTER|Financial|Cumulative interest paid between periods|
+CUMPRINC|CUMUL.PRINCPER|Financial|Cumulative principal paid between periods|
+DB|DB|Financial|Fixed-declining-balance depreciation|
+DDB|DDB|Financial|Double-declining-balance depreciation|
+DISC|TAUX.ESCOMPTE|Financial|Discount rate of a security|
+DOLLARDE|PRIX.DEC|Financial|Fractional price to decimal price|
+DOLLARFR|PRIX.FRAC|Financial|Decimal price to fractional price|
+DURATION|DUREE|Financial|Macaulay duration of a security|
+EFFECT|TAUX.EFFECTIF|Financial|Effective annual interest rate|
+FV|VC|Financial|Future value of an investment|
+FVSCHEDULE|VC.PAIEMENTS|Financial|Future value with a series of rates|
+INTRATE|TAUX.INTERET|Financial|Interest rate of a fully invested security|
+IPMT|INTPER|Financial|Interest part of a payment for a period|
+IRR|TRI|Financial|Internal rate of return|
+ISPMT|ISPMT|Financial|Interest paid in a period (straight-line loan)|
+MDURATION|DUREE.MODIFIEE|Financial|Modified duration of a security|
+MIRR|TRIM|Financial|Modified internal rate of return|
+NOMINAL|TAUX.NOMINAL|Financial|Nominal annual interest rate|
+NPER|NPM|Financial|Number of payment periods|
+NPV|VAN|Financial|Net present value|
+ODDFPRICE|PRIX.PCOUPON.IRREG|Financial|Price with an odd first period|
+ODDFYIELD|REND.PCOUPON.IRREG|Financial|Yield with an odd first period|
+ODDLPRICE|PRIX.DCOUPON.IRREG|Financial|Price with an odd last period|
+ODDLYIELD|REND.DCOUPON.IRREG|Financial|Yield with an odd last period|
+PDURATION|PDUREE|Financial|Periods needed to reach a target value|
+PMT|VPM|Financial|Periodic loan payment|
+PPMT|PRINCPER|Financial|Principal part of a payment for a period|
+PRICE|PRIX.TITRE|Financial|Price of a periodic-interest security|
+PRICEDISC|VALEUR.ENCAISSEMENT|Financial|Price of a discounted security|
+PRICEMAT|PRIX.TITRE.ECHEANCE|Financial|Price of a security paying at maturity|
+PV|VA|Financial|Present value|
+RATE|TAUX|Financial|Interest rate per period|
+RECEIVED|VALEUR.NOMINALE|Financial|Amount received at maturity|
+RRI|TAUX.INT.EQUIV|Financial|Equivalent rate for an investment's growth|
+SLN|AMORLIN|Financial|Straight-line depreciation|
+SYD|SYD|Financial|Sum-of-years' digits depreciation|
+TBILLEQ|TAUX.ESCOMPTE.R|Financial|Bond-equivalent yield of a T-bill|
+TBILLPRICE|PRIX.BON.TRESOR|Financial|Price of a T-bill|
+TBILLYIELD|RENDEMENT.BON.TRESOR|Financial|Yield of a T-bill|
+VDB|VDB|Financial|Variable-declining-balance depreciation|
+XIRR|TRI.PAIEMENTS|Financial|IRR for irregular cash flows|
+XNPV|VAN.PAIEMENTS|Financial|NPV for irregular cash flows|
+YIELD|RENDEMENT.TITRE|Financial|Yield of a periodic-interest security|
+YIELDDISC|RENDEMENT.SIMPLE|Financial|Yield of a discounted security|
+YIELDMAT|RENDEMENT.TITRE.ECHEANCE|Financial|Yield of a security paying at maturity|
+BESSELI|BESSELI|Engineering|Modified Bessel function In(x)|
+BESSELJ|BESSELJ|Engineering|Bessel function Jn(x)|
+BESSELK|BESSELK|Engineering|Modified Bessel function Kn(x)|
+BESSELY|BESSELY|Engineering|Bessel function Yn(x)|
+BIN2DEC|BINDEC|Engineering|Binary to decimal|
+BIN2HEX|BINHEX|Engineering|Binary to hexadecimal|
+BIN2OCT|BINOCT|Engineering|Binary to octal|
+BITAND|BITET|Engineering|Bitwise AND|
+BITLSHIFT|BITDECALG|Engineering|Shifts bits left|
+BITOR|BITOU|Engineering|Bitwise OR|
+BITRSHIFT|BITDECALD|Engineering|Shifts bits right|
+BITXOR|BITOUEXCLUSIF|Engineering|Bitwise exclusive OR|
+COMPLEX|COMPLEXE|Engineering|Builds a complex number|
+CONVERT|CONVERT|Engineering|Converts between units (g, lbm, °C, °F, m, in…)|
+DEC2BIN|DECBIN|Engineering|Decimal to binary|
+DEC2HEX|DECHEX|Engineering|Decimal to hexadecimal|
+DEC2OCT|DECOCT|Engineering|Decimal to octal|
+DELTA|DELTA|Engineering|1 if two numbers are equal, else 0|
+ERF|ERF|Engineering|Error function|
+ERF.PRECISE|ERF.PRECIS|Engineering|Error function (precise)|
+ERFC|ERFC|Engineering|Complementary error function|
+ERFC.PRECISE|ERFC.PRECIS|Engineering|Complementary error function (precise)|
+GESTEP|SUP.SEUIL|Engineering|1 if a number ≥ a threshold|
+HEX2BIN|HEXBIN|Engineering|Hexadecimal to binary|
+HEX2DEC|HEXDEC|Engineering|Hexadecimal to decimal|
+HEX2OCT|HEXOCT|Engineering|Hexadecimal to octal|
+IMABS|COMPLEXE.MODULE|Engineering|Modulus of a complex number|
+IMAGINARY|COMPLEXE.IMAGINAIRE|Engineering|Imaginary part of a complex number|
+IMARGUMENT|COMPLEXE.ARGUMENT|Engineering|Argument (angle) of a complex number|
+IMCONJUGATE|COMPLEXE.CONJUGUE|Engineering|Complex conjugate|
+IMCOS|COMPLEXE.COS|Engineering|Cosine of a complex number|
+IMCOSH|COMPLEXE.COSH|Engineering|Hyperbolic cosine of a complex number|
+IMCOT|COMPLEXE.COT|Engineering|Cotangent of a complex number|
+IMCSC|COMPLEXE.CSC|Engineering|Cosecant of a complex number|
+IMCSCH|COMPLEXE.CSCH|Engineering|Hyperbolic cosecant of a complex number|
+IMDIV|COMPLEXE.DIV|Engineering|Quotient of two complex numbers|
+IMEXP|COMPLEXE.EXP|Engineering|Exponential of a complex number|
+IMLN|COMPLEXE.LN|Engineering|Natural log of a complex number|
+IMLOG10|COMPLEXE.LOG10|Engineering|Base-10 log of a complex number|
+IMLOG2|COMPLEXE.LOG2|Engineering|Base-2 log of a complex number|
+IMPOWER|COMPLEXE.PUISSANCE|Engineering|Complex number raised to a power|
+IMPRODUCT|COMPLEXE.PRODUIT|Engineering|Product of complex numbers|
+IMREAL|COMPLEXE.REEL|Engineering|Real part of a complex number|
+IMSEC|COMPLEXE.SEC|Engineering|Secant of a complex number|
+IMSECH|COMPLEXE.SECH|Engineering|Hyperbolic secant of a complex number|
+IMSIN|COMPLEXE.SIN|Engineering|Sine of a complex number|
+IMSINH|COMPLEXE.SINH|Engineering|Hyperbolic sine of a complex number|
+IMSQRT|COMPLEXE.RACINE|Engineering|Square root of a complex number|
+IMSUB|COMPLEXE.DIFFERENCE|Engineering|Difference of two complex numbers|
+IMSUM|COMPLEXE.SOMME|Engineering|Sum of complex numbers|
+IMTAN|COMPLEXE.TAN|Engineering|Tangent of a complex number|
+OCT2BIN|OCTBIN|Engineering|Octal to binary|
+OCT2DEC|OCTDEC|Engineering|Octal to decimal|
+OCT2HEX|OCTHEX|Engineering|Octal to hexadecimal|
+DAVERAGE|BDMOYENNE|Database|Average of matching database records|
+DCOUNT|BDNB|Database|Counts numeric cells in matching records|
+DCOUNTA|BDNBVAL|Database|Counts non-empty cells in matching records|
+DGET|BDLIRE|Database|Single value from the one matching record|
+DMAX|BDMAX|Database|Maximum of matching records|
+DMIN|BDMIN|Database|Minimum of matching records|
+DPRODUCT|BDPRODUIT|Database|Product of matching records|
+DSTDEV|BDECARTYPE|Database|Sample SD of matching records|
+DSTDEVP|BDECARTYPEP|Database|Population SD of matching records|
+DSUM|BDSOMME|Database|Sum of matching records|
+DVAR|BDVAR|Database|Sample variance of matching records|
+DVARP|BDVARP|Database|Population variance of matching records|
+CUBEKPIMEMBER|MEMBREKPICUBE|Cube|KPI property from an OLAP cube|
+CUBEMEMBER|MEMBRECUBE|Cube|Member or tuple from a cube|
+CUBEMEMBERPROPERTY|PROPRIETEMEMBRECUBE|Cube|Property of a cube member|
+CUBERANKEDMEMBER|RANGMEMBRECUBE|Cube|n-th ranked member of a set|
+CUBESET|JEUCUBE|Cube|Defines a calculated set of members|
+CUBESETCOUNT|NBJEUCUBE|Cube|Number of items in a cube set|
+CUBEVALUE|VALEURCUBE|Cube|Aggregated value from a cube|
+ENCODEURL|URLENCODAGE|Web|URL-encodes a text|
+FILTERXML|FILTRE.XML|Web|Extracts data from XML with an XPath|
+WEBSERVICE|SERVICEWEB|Web|Data returned by a web service|
+`;
+
+const CATS = ["Lookup","Logical","Math","Statistics","Text","Date & time","Information","Financial","Engineering","Database","Cube","Web"];
+
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+const squash = s => norm(s).replace(/[._\s\-]/g, "");
+
+const DATA = RAW.trim().split("\n").map(l => {
+  const [en, fr, cat, desc, flags = ""] = l.split("|");
+  return { en, fr, cat, desc, nu: flags.includes("n"), old: flags.includes("c"), unc: flags.includes("u"),
+           k: squash(en) + " " + squash(fr), d: norm(desc) };
+});
+
+const $ = id => document.getElementById(id);
+const state = { q: "", cat: "All", showOld: true, desc: true, limit: 120 };
+try {
+  const saved = JSON.parse(localStorage.getItem("xlfrprefs") || "{}");
+  if (typeof saved.showOld === "boolean") state.showOld = saved.showOld;
+  if (typeof saved.desc === "boolean") state.desc = saved.desc;
+} catch (e) {}
+$("showOld").checked = state.showOld;
+$("descSearch").checked = state.desc;
+const savePrefs = () => { try { localStorage.setItem("xlfrprefs", JSON.stringify({ showOld: state.showOld, desc: state.desc })); } catch (e) {} };
+
+function buildChips() {
+  const counts = {};
+  DATA.forEach(r => { if (state.showOld || !r.old) counts[r.cat] = (counts[r.cat] || 0) + 1; });
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const list = [["All", total], ...CATS.map(c => [c, counts[c] || 0])];
+  $("chips").innerHTML = list.map(([c, n]) =>
+    `<button class="chip" type="button" data-cat="${c}" aria-pressed="${state.cat === c}">${c}<span class="n">${n}</span></button>`).join("");
+}
+
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function hl(text, q) {
+  if (!q) return esc(text);
+  // highlight on the accent/punctuation-insensitive form, mapping back to original indices
+  const map = []; let flat = "";
+  [...text].forEach((ch, i) => { const n = squash(ch); for (const c of n) { flat += c; map.push(i); } });
+  const sq = squash(q); const at = flat.indexOf(sq);
+  if (!sq || at < 0) return esc(text);
+  const chars = [...text]; const s = map[at], e = map[at + sq.length - 1] + 1;
+  return esc(chars.slice(0, s).join("")) + "<mark>" + esc(chars.slice(s, e).join("")) + "</mark>" + esc(chars.slice(e).join(""));
+}
+
+function score(r, sq, nq) {
+  const en = squash(r.en), fr = squash(r.fr);
+  if (en === sq || fr === sq) return 0;
+  if (en.startsWith(sq) || fr.startsWith(sq)) return 1;
+  if (r.k.includes(sq)) return 2;
+  if (state.desc && nq.split(/\s+/).every(w => r.d.includes(w))) return 3;
+  return -1;
+}
+
+function render() {
+  const sq = squash(state.q), nq = norm(state.q.trim());
+  let rows = DATA.filter(r => (state.showOld || !r.old) && (state.cat === "All" || r.cat === state.cat));
+  if (sq) {
+    rows = rows.map(r => [r, score(r, sq, nq)]).filter(x => x[1] >= 0)
+      .sort((a, b) => a[1] - b[1] || a[0].en.localeCompare(b[0].en)).map(x => x[0]);
+  } else {
+    rows.sort((a, b) => (a.old - b.old) || a.en.localeCompare(b.en));
+  }
+  $("count").textContent = `${rows.length} of ${DATA.length} functions`;
+  const shown = rows.slice(0, state.limit);
+  const tags = r => (r.nu ? `<span class="tag">365</span>` : "") + (r.old ? `<span class="tag old">compat</span>` : "") +
+    (r.unc ? `<span class="tag u" title="French name not confirmed against a localised Excel">check</span>` : "");
+  $("rows").innerHTML = shown.length ? shown.map(r => `
+    <div class="row">
+      <div class="name"><span class="lang">EN</span><button class="copy" type="button" data-copy="${r.en}" title="Copy ${r.en}">${hl(r.en, state.q)}</button></div>
+      <div class="name fr"><span class="lang">FR</span><button class="copy" type="button" data-copy="${r.fr}" title="Copy ${r.fr}">${hl(r.fr, state.q)}</button>${tags(r)}</div>
+      <div class="cat">${r.cat}</div>
+      <div class="desc">${state.desc && state.q ? hl(r.desc, state.q.trim().split(/\s+/)[0]) : esc(r.desc)}</div>
+    </div>`).join("") + (rows.length > state.limit ? `<div class="more"><button type="button" id="moreBtn">Show all ${rows.length}</button></div>` : "")
+    : `<div class="empty">No function matches “${esc(state.q)}”. Try part of the name, e.g. <b>RECH</b> or <b>lookup</b>.</div>`;
+  $("clear").hidden = !state.q;
+}
+
+let t;
+$("q").addEventListener("input", e => { clearTimeout(t); t = setTimeout(() => { state.q = e.target.value; state.limit = 120; render(); }, 60); });
+$("clear").addEventListener("click", () => { $("q").value = ""; state.q = ""; render(); $("q").focus(); });
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  state.cat = b.dataset.cat; state.limit = 120;
+  document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b));
+  render();
+});
+$("showOld").addEventListener("change", e => { state.showOld = e.target.checked; savePrefs(); buildChips(); render(); });
+$("descSearch").addEventListener("change", e => { state.desc = e.target.checked; savePrefs(); render(); });
+$("rows").addEventListener("click", e => {
+  if (e.target.id === "moreBtn") { state.limit = 1e9; render(); return; }
+  const b = e.target.closest(".copy"); if (!b) return;
+  const text = b.dataset.copy;
+  const done = ok => {
+    const orig = b.innerHTML; b.classList.add("done"); b.textContent = ok ? "Copied" : text;
+    setTimeout(() => { b.classList.remove("done"); b.innerHTML = orig; }, 900);
+  };
+  try {
+    navigator.clipboard.writeText(text).then(() => done(true), () => { done(false); selectText(b); });
+  } catch (err) { done(false); selectText(b); }
+});
+function selectText(el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement !== $("q")) { e.preventDefault(); $("q").focus(); }
+  if (e.key === "Escape" && document.activeElement === $("q")) { $("clear").click(); }
+});
+
+buildChips();
+render();
+</script>
+</body>
+</html>
