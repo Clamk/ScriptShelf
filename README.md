@@ -32,14 +32,14 @@ Script metadata lives in the catalogue, not in the script files, so adding a scr
 |---|---|
 | `id`, `name`, `category`, `language` | identifier, display name, category id, language label |
 | `summary`, `description` | one line for the card; full text for the script page |
-| `tags` | lowercase keywords used for filters and search |
+| `tags` | lowercase keywords, shown on cards and used by search |
 | `path`, `extension`, `supporting_files` | main file, its extension, extra files (`{path, label}`) |
 | `versions` | older or alternative files (`{path, label, date, note}`), shown as extra tabs |
 | `requirements`, `usage`, `inputs`, `outputs`, `warnings` | lists of short sentences |
 | `tested_on` | where it was actually run, e.g. `Fiji 2.14, Windows 10`, or `null` |
 | `example` | `true` for demo snippets |
 | `created` | when the script was originally written, if known |
-| `added` | when it was added to this repository (drives "Recently added") |
+| `added` | when it was added to this repository (shown on the script page) |
 
 **New category:** add `{ "id": "...", "label": "..." }` to `categories` and the folder `scripts/<id>/`.
 A colour can be added in `website/assets/css/app.css` as `--cat-<id>`. Categories without scripts are hidden.

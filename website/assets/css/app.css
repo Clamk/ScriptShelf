@@ -112,7 +112,6 @@ main { flex: 1; padding-block: 28px 64px; outline: none; }
 .chip .n { color: var(--faint); font-family: var(--mono); font-size: 12px; }
 .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: rgba(94, 234, 212, 0.5); color: var(--accent); }
 .chip[aria-pressed="true"] .n { color: inherit; opacity: 0.8; }
-.chip--tag { height: 26px; font-size: 12.5px; padding: 0 10px; font-family: var(--mono); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--cat-other)); flex: none; }
 .link-btn { background: none; border: 0; padding: 2px 4px; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
 .link-btn:hover { color: var(--text); }
@@ -122,18 +121,6 @@ main { flex: 1; padding-block: 28px 64px; outline: none; }
 .section-head h2 { margin: 0; font-size: 13px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; }
 .section-head .meta { font-family: var(--mono); font-size: 12.5px; color: var(--faint); }
 .section { margin-bottom: 34px; }
-
-/* recently added: compact horizontal list */
-.recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.recent a {
-  display: grid; gap: 4px; padding: 12px 14px; text-decoration: none;
-  background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius);
-  transition: border-color .15s, transform .15s;
-}
-.recent a:hover { border-color: var(--line-2); transform: translateY(-1px); }
-.recent .when { font-family: var(--mono); font-size: 11.5px; color: var(--accent); }
-.recent .title { font-weight: 600; font-size: 14.5px; line-height: 1.3; }
-.recent .cat { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 
 /* catalogue grid */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
@@ -258,8 +245,6 @@ main { flex: 1; padding-block: 28px 64px; outline: none; }
   .search input { height: 48px; font-size: 16px; }
   .search kbd { display: none; }
   .grid { grid-template-columns: minmax(0, 1fr); }
-  .recent { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
-  .recent a { scroll-snap-align: start; }
   .code pre { font-size: 12px; }
   .actions .btn { flex: 1 1 auto; justify-content: center; }
   .repo-link span { display: none; }
