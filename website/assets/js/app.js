@@ -2,15 +2,13 @@
  * Reads catalogue/scripts.json and the script files themselves (relative paths,
  * so it works under a GitHub Pages project path and on a local server).
  * Routes (hash based, so refresh and direct links work on static hosting):
- *   #/                         catalogue (optional ?q=..&c=..&t=tag1,tag2)
+ *   #/                         catalogue (optional ?q=..&c=..)
  *   #/script/<id>              one script
  */
 (function () {
   "use strict";
 
   var CATALOGUE_URL = "catalogue/scripts.json";
-  var RECENT_COUNT = 4;
-  var TAG_LIMIT = 14;
 
   var app = document.getElementById("app");
   var data = null;            // parsed catalogue
@@ -18,10 +16,9 @@
   var byId = Object.create(null);
   var catById = Object.create(null);
   var fileCache = Object.create(null);  // path -> Promise<string>
-  var filters = { q: "", cat: "", tags: [] };
+  var filters = { q: "", cat: "" };
   var lastHomeHash = "#/";
   var homeScroll = 0;
-  var tagsExpanded = false;
 
   // ---------- helpers ----------
   function esc(s) {
@@ -82,15 +79,13 @@
     return {
       view: "home",
       q: params.get("q") || "",
-      cat: params.get("c") || "",
-      tags: (params.get("t") || "").split(",").map(function (t) { return t.trim(); }).filter(Boolean)
+      cat: params.get("c") || ""
     };
   }
   function homeHash(f) {
     var p = new URLSearchParams();
     if (f.q) p.set("q", f.q);
     if (f.cat) p.set("c", f.cat);
-    if (f.tags.length) p.set("t", f.tags.join(","));
     var s = p.toString();
     return "#/" + (s ? "?" + s : "");
   }
@@ -106,16 +101,15 @@
       if (document.querySelector(".home")) homeScroll = window.scrollY;
       renderScript(r.id);
     } else {
-      filters = { q: r.q, cat: catById[r.cat] ? r.cat : "", tags: r.tags };
+      filters = { q: r.q, cat: catById[r.cat] ? r.cat : "" };
       lastHomeHash = homeHash(filters);
       renderHome();
     }
   }
 
   // ---------- search ----------
-  function matches(s, f, ignoreTags) {
+  function matches(s, f) {
     if (f.cat && s.category !== f.cat) return false;
-    if (!ignoreTags && f.tags.length && !f.tags.every(function (t) { return s.tags.indexOf(t) >= 0; })) return false;
     if (f.q) {
       var words = norm(f.q).split(/\s+/).filter(Boolean);
       for (var i = 0; i < words.length; i++) if (s._hay.indexOf(words[i]) < 0) return false;
@@ -130,7 +124,7 @@
     words.forEach(function (w) { if (name.indexOf(w) >= 0) sc += 3; else if (tags.indexOf(w) >= 0) sc += 2; else if (norm(s.summary).indexOf(w) >= 0) sc += 1; });
     return sc;
   }
-  function filtersActive() { return !!(filters.q || filters.cat || filters.tags.length); }
+  function filtersActive() { return !!(filters.q || filters.cat); }
 
   // ---------- home ----------
   function renderHome() {
@@ -150,11 +144,7 @@
       '<kbd aria-hidden="true">/</kbd></div>' +
       '<div class="filters">' +
       '<div class="chip-row" id="catChips" role="group" aria-label="Filter by category"></div>' +
-      '<div class="chip-row" id="tagChips" role="group" aria-label="Filter by tag"></div>' +
       "</div>" +
-      '<section class="section" id="recentSection" aria-labelledby="recentTitle">' +
-      '<div class="section-head"><h2 id="recentTitle">Recently added</h2></div>' +
-      '<div class="recent" id="recent"></div></section>' +
       '<section class="section" aria-labelledby="allTitle">' +
       '<div class="section-head"><h2 id="allTitle">Catalogue</h2><span class="meta" id="resultCount" aria-live="polite"></span></div>' +
       '<div class="grid" id="grid"></div></section>' +
@@ -167,7 +157,6 @@
       if (e.key === "Escape" && q.value) { q.value = ""; filters.q = ""; syncHash(); updateHome(); }
     });
     renderCategoryChips(cats);
-    renderRecent();
     updateHome();
     window.scrollTo(0, homeScroll);
     homeScroll = 0;
@@ -187,59 +176,10 @@
       var b = e.target.closest("[data-cat]");
       if (!b) return;
       filters.cat = b.getAttribute("data-cat");
-      filters.tags = [];          // tags depend on the category: start fresh
       row.querySelectorAll(".chip").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
       syncHash();
       updateHome();
     };
-  }
-
-  function renderTagChips() {
-    var counts = Object.create(null);
-    scripts.forEach(function (s) {
-      if (!matches(s, filters, true)) return;
-      s.tags.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; });
-    });
-    filters.tags.forEach(function (t) { if (!counts[t]) counts[t] = 0; });
-    var tags = Object.keys(counts).sort(function (a, b) {
-      var sa = filters.tags.indexOf(a) >= 0, sb = filters.tags.indexOf(b) >= 0;
-      if (sa !== sb) return sa ? -1 : 1;
-      return counts[b] - counts[a] || a.localeCompare(b);
-    });
-    var row = document.getElementById("tagChips");
-    if (!tags.length) { row.innerHTML = ""; return; }
-    var shown = tagsExpanded ? tags : tags.slice(0, TAG_LIMIT);
-    var html = '<span class="chip-row__label">Tags</span>';
-    shown.forEach(function (t) {
-      html += '<button type="button" class="chip chip--tag" data-tag="' + esc(t) + '" aria-pressed="' + (filters.tags.indexOf(t) >= 0) + '">' +
-        esc(t) + ' <span class="n">' + counts[t] + "</span></button>";
-    });
-    if (tags.length > TAG_LIMIT) {
-      html += '<button type="button" class="link-btn" data-more>' + (tagsExpanded ? "fewer" : "+" + (tags.length - TAG_LIMIT) + " more") + "</button>";
-    }
-    row.innerHTML = html;
-    row.onclick = function (e) {
-      if (e.target.closest("[data-more]")) { tagsExpanded = !tagsExpanded; renderTagChips(); return; }
-      var b = e.target.closest("[data-tag]");
-      if (!b) return;
-      var t = b.getAttribute("data-tag");
-      var i = filters.tags.indexOf(t);
-      if (i >= 0) filters.tags.splice(i, 1); else filters.tags.push(t);
-      syncHash();
-      updateHome();
-    };
-  }
-
-  function renderRecent() {
-    var list = scripts.slice().sort(function (a, b) {
-      return (b.added || "").localeCompare(a.added || "") || (b.created || "").localeCompare(a.created || "") || a.name.localeCompare(b.name);
-    }).slice(0, RECENT_COUNT);
-    document.getElementById("recent").innerHTML = list.map(function (s) {
-      return '<a href="#/script/' + encodeURIComponent(s.id) + '">' +
-        '<span class="when">added ' + esc(fmtDate(s.added)) + "</span>" +
-        '<span class="title">' + esc(s.name) + "</span>" +
-        '<span class="cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' + esc(catLabel(s.category)) + "</span></a>";
-    }).join("");
   }
 
   function cardHtml(s) {
@@ -254,9 +194,7 @@
   }
 
   function updateHome() {
-    renderTagChips();
     var active = filtersActive();
-    document.getElementById("recentSection").hidden = active;
     var list = scripts.filter(function (s) { return matches(s, filters); });
     list.sort(function (a, b) { return score(b, filters.q) - score(a, filters.q) || a.name.localeCompare(b.name); });
     document.getElementById("resultCount").innerHTML = active
@@ -265,13 +203,13 @@
     var grid = document.getElementById("grid");
     if (!list.length) {
       grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><h2>No script matches</h2>' +
-        "<p>Try fewer or different words, or remove a category or tag filter.</p>" +
+        "<p>Try fewer or different words, or choose another category.</p>" +
         '<button type="button" class="btn" data-clear>Clear search and filters</button></div>';
     } else {
       grid.innerHTML = list.map(cardHtml).join("");
     }
     var clear = function () {
-      filters = { q: "", cat: "", tags: [] };
+      filters = { q: "", cat: "" };
       document.getElementById("q").value = "";
       document.querySelectorAll("#catChips .chip").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-cat") === "")); });
       syncHash();
@@ -337,7 +275,7 @@
       '<header class="detail-head">' +
       '<div class="detail-head__meta"><span class="card__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' +
       '<a href="#/?c=' + encodeURIComponent(s.category) + '" style="text-decoration:none">' + esc(catLabel(s.category)) + "</a></span>" + badge +
-      (s.tags.length ? s.tags.map(function (t) { return '<a class="tag" style="text-decoration:none" href="#/?t=' + encodeURIComponent(t) + '">' + esc(t) + "</a>"; }).join("") : "") +
+      (s.tags.length ? s.tags.map(function (t) { return '<a class="tag" style="text-decoration:none" href="#/?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>"; }).join("") : "") +
       "</div>" +
       "<h1>" + esc(s.name) + "</h1>" +
       '<p class="lede">' + esc(s.summary) + "</p>" +
