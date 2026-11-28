@@ -88,7 +88,6 @@
     return fileCache[path];
   }
   var ICON = {
-    search: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Zm9 3-4.35-4.35"/></svg>',
     copy: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M9 9h10v11H9zM5 15V4h10"/></svg>',
     download: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
     gh: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
@@ -124,7 +123,7 @@
     if (!data) return;
     var r = parseHash();
     if (r.view === "script") {
-      if (document.querySelector(".home")) homeScroll = window.scrollY;
+      if (document.querySelector(".browse")) homeScroll = window.scrollY;
       renderScript(r.id);
     } else {
       filters = { q: r.q, cat: catById[r.cat] ? r.cat : "" };
@@ -152,71 +151,84 @@
   }
   function filtersActive() { return !!(filters.q || filters.cat); }
 
-  // ---------- home ----------
+  // ---------- home: categories | list | preview ----------
+  var selectedId = "";                                  // script shown in the preview pane
+  var wide = window.matchMedia("(min-width: 901px)");   // narrower: no preview, rows open the script page
+
   function renderHome() {
     document.title = data.title;
-    var cats = data.categories.filter(function (c) { return scripts.some(function (s) { return s.category === c.id; }); });
     app.innerHTML =
-      '<div class="home">' +
-      '<section class="hero">' +
-      '<span class="hero__kicker">~/scripts</span>' +
-      "<h1>" + esc(data.title) + "</h1>" +
-      (data.description ? "<p>" + esc(data.description) + "</p>" : "") +
-      '<div class="stats"><span><b>' + scripts.length + "</b> " + (scripts.length === 1 ? "script" : "scripts") + "</span>" +
-      "<span><b>" + cats.length + "</b> " + (cats.length === 1 ? "category" : "categories") + "</span></div>" +
+      '<h1 class="visually-hidden">' + esc(data.title) + "</h1>" +
+      '<div class="browse">' +
+      '<nav class="cats" id="cats" aria-label="Categories"></nav>' +
+      '<section class="results" aria-label="Scripts">' +
+      '<div class="results__head"><span id="resultCount" aria-live="polite"></span></div>' +
+      '<div class="rows" id="rows"></div>' +
       "</section>" +
-      '<div class="search" role="search">' + ICON.search +
-      '<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search names, descriptions, tags, usage…" aria-label="Search scripts">' +
-      '<kbd aria-hidden="true">/</kbd></div>' +
-      '<div class="filters">' +
-      '<div class="chip-row" id="catChips" role="group" aria-label="Filter by category"></div>' +
-      "</div>" +
-      '<section class="section" aria-labelledby="allTitle">' +
-      '<div class="section-head"><h2 id="allTitle">Catalogue</h2><span class="meta" id="resultCount" aria-live="polite"></span></div>' +
-      '<div class="grid" id="grid"></div></section>' +
+      '<aside class="preview" id="preview" aria-label="Selected script"></aside>' +
       "</div>";
-
-    var q = document.getElementById("q");
-    q.value = filters.q;
-    q.addEventListener("input", function () { filters.q = q.value; syncHash(); updateHome(); });
-    q.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && q.value) { q.value = ""; filters.q = ""; syncHash(); updateHome(); }
-    });
-    renderCategoryChips(cats);
+    document.getElementById("q").value = filters.q;
+    renderCategories();
     updateHome();
     window.scrollTo(0, homeScroll);
     homeScroll = 0;
   }
 
-  function renderCategoryChips(cats) {
-    var html = '<span class="chip-row__label">Category</span>' +
-      '<button type="button" class="chip" data-cat="" aria-pressed="' + (!filters.cat) + '">All <span class="n">' + scripts.length + "</span></button>";
-    cats.forEach(function (c) {
-      var n = scripts.filter(function (s) { return s.category === c.id; }).length;
-      html += '<button type="button" class="chip" data-cat="' + esc(c.id) + '" aria-pressed="' + (filters.cat === c.id) + '">' +
-        '<span class="dot" style="--c:' + catColor(c.id) + '"></span>' + esc(c.label) + ' <span class="n">' + n + "</span></button>";
-    });
-    var row = document.getElementById("catChips");
-    row.innerHTML = html;
-    row.onclick = function (e) {
+  function renderCategories() {
+    var cats = data.categories.filter(function (c) { return scripts.some(function (s) { return s.category === c.id; }); });
+    var btn = function (id, label, n) {
+      return '<button type="button" class="cat" data-cat="' + esc(id) + '" aria-pressed="' + (filters.cat === id) + '">' +
+        (id ? '<span class="dot" style="--c:' + catColor(id) + '"></span>' : "") +
+        '<span class="cat__label">' + esc(label) + '</span><span class="cat__n">' + n + "</span></button>";
+    };
+    var nav = document.getElementById("cats");
+    nav.innerHTML = btn("", "All scripts", scripts.length) + cats.map(function (c) {
+      return btn(c.id, c.label, scripts.filter(function (s) { return s.category === c.id; }).length);
+    }).join("");
+    nav.onclick = function (e) {
       var b = e.target.closest("[data-cat]");
       if (!b) return;
       filters.cat = b.getAttribute("data-cat");
-      row.querySelectorAll(".chip").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      nav.querySelectorAll(".cat").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
       syncHash();
       updateHome();
     };
   }
 
-  function cardHtml(s) {
+  function rowHtml(s) {
+    return '<a class="row" href="#/script/' + encodeURIComponent(s.id) + '" data-id="' + esc(s.id) + '" aria-current="' + (s.id === selectedId) + '">' +
+      '<span class="row__name">' + esc(s.name) + "</span>" +
+      '<span class="row__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' + esc(catLabel(s.category)) + "</span></a>";
+  }
+
+  function previewHtml(s) {
     var badge = s.example ? '<span class="badge badge--example">Example</span>' : (!s.tested_on ? '<span class="badge badge--untested">Untested</span>' : "");
-    return '<a class="card" href="#/script/' + encodeURIComponent(s.id) + '">' +
-      '<div class="card__top"><span class="card__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' + esc(catLabel(s.category)) + "</span>" + badge + "</div>" +
-      "<h3>" + esc(s.name) + "</h3>" +
+    var file = fileName(s.path);
+    return '<div class="preview__meta"><span class="card__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' +
+      esc(catLabel(s.category)) + (s.language && s.language !== catLabel(s.category) ? " · " + esc(s.language) : "") + "</span>" + badge + "</div>" +
+      "<h2>" + esc(s.name) + "</h2>" +
       "<p>" + esc(s.summary) + "</p>" +
-      (s.tags.length ? '<div class="card__tags">' + s.tags.slice(0, 5).map(function (t) { return '<span class="tag">' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
-      '<div class="card__foot"><span>' + esc(fileName(s.path)) + "</span><span>" + esc(s.language) + "</span></div>" +
-      "</a>";
+      (s.tags.length ? '<div class="preview__tags">' + s.tags.map(function (t) {
+        return '<a class="tag" href="#/?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>";
+      }).join("") + "</div>" : "") +
+      '<div class="preview__file">' + esc(file) + "</div>" +
+      '<div class="actions">' +
+      '<a class="btn btn--primary" href="#/script/' + encodeURIComponent(s.id) + '">Open full page</a>' +
+      '<a class="btn" href="' + esc(s.path) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>" +
+      '<button type="button" class="btn" id="previewCopy">' + ICON.copy + "<span>Copy code</span></button>" +
+      "</div>";
+  }
+
+  function select(id) {
+    selectedId = id;
+    document.querySelectorAll("#rows .row").forEach(function (r) { r.setAttribute("aria-current", String(r.getAttribute("data-id") === id)); });
+    var pane = document.getElementById("preview");
+    var s = byId[id];
+    pane.hidden = !s;
+    if (!s) return;
+    pane.innerHTML = previewHtml(s);
+    var copy = document.getElementById("previewCopy");
+    copy.onclick = function () { copyCode(s.path, copy); };
   }
 
   function updateHome() {
@@ -224,25 +236,43 @@
     var list = scripts.filter(function (s) { return matches(s, filters); });
     list.sort(function (a, b) { return score(b, filters.q) - score(a, filters.q) || a.name.localeCompare(b.name); });
     document.getElementById("resultCount").innerHTML = active
-      ? esc(list.length + " of " + plural(scripts.length, "script")) + ' · <button type="button" class="link-btn" id="clearAll">clear filters</button>'
+      ? esc(list.length + " of " + plural(scripts.length, "script")) + ' · <button type="button" class="link-btn" data-clear>clear</button>'
       : esc(plural(scripts.length, "script"));
-    var grid = document.getElementById("grid");
+    var rows = document.getElementById("rows");
     if (!list.length) {
-      grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><h2>No script matches</h2>' +
+      rows.innerHTML = '<div class="empty"><h2>No script matches</h2>' +
         "<p>Try fewer or different words, or choose another category.</p>" +
         '<button type="button" class="btn" data-clear>Clear search and filters</button></div>';
     } else {
-      grid.innerHTML = list.map(cardHtml).join("");
+      rows.innerHTML = list.map(rowHtml).join("");
     }
-    var clear = function () {
-      filters = { q: "", cat: "" };
-      document.getElementById("q").value = "";
-      document.querySelectorAll("#catChips .chip").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-cat") === "")); });
-      syncHash();
-      updateHome();
+    if (!list.some(function (s) { return s.id === selectedId; })) selectedId = list.length ? list[0].id : "";
+    select(selectedId);
+
+    rows.onclick = function (e) {
+      var r = e.target.closest(".row");
+      if (!r || !wide.matches || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      e.preventDefault();                   // wide screens: show it in the preview instead of leaving the page
+      select(r.getAttribute("data-id"));
     };
-    var c1 = document.getElementById("clearAll"); if (c1) c1.onclick = clear;
-    var c2 = grid.querySelector("[data-clear]"); if (c2) c2.onclick = clear;
+    rows.onkeydown = function (e) {         // arrow keys move through the list
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      var r = e.target.closest(".row");
+      var next = r && (e.key === "ArrowDown" ? r.nextElementSibling : r.previousElementSibling);
+      if (!next) return;
+      e.preventDefault();
+      next.focus();
+      if (wide.matches) select(next.getAttribute("data-id"));
+    };
+    document.querySelectorAll("#app [data-clear]").forEach(function (b) {
+      b.onclick = function () {
+        filters = { q: "", cat: "" };
+        document.getElementById("q").value = "";
+        document.querySelectorAll("#cats .cat").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-cat") === "")); });
+        syncHash();
+        updateHome();
+      };
+    });
   }
 
   // ---------- script view ----------
@@ -420,6 +450,17 @@
     repo.hidden = false;
     document.getElementById("footerRepo").innerHTML = 'Source: <a href="' + esc(githubUrl()) + '">' + esc(d.repository.owner + "/" + d.repository.name) + "</a>";
   }
+
+  // header search: filters the list; typed on a script page, it goes back to the list
+  var qBox = document.getElementById("q");
+  qBox.addEventListener("input", function () {
+    filters.q = qBox.value;
+    if (document.getElementById("rows")) { syncHash(); updateHome(); }
+    else location.hash = homeHash(filters);
+  });
+  qBox.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && qBox.value) { qBox.value = ""; qBox.dispatchEvent(new Event("input")); }
+  });
 
   document.addEventListener("keydown", function (e) {
     var t = e.target;
