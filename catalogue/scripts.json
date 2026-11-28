@@ -410,6 +410,47 @@
       "example": false,
       "created": null,
       "added": "2026-11-07"
+    },
+    {
+      "id": "haralick-texture-guide",
+      "name": "Haralick texture visual guide",
+      "category": "html",
+      "language": "HTML / JavaScript",
+      "summary": "Interactive page that shows what each of CellProfiler's 13 Haralick texture features measures, using synthetic test patterns.",
+      "description": "A single HTML page that explains the texture features produced by CellProfiler's MeasureTexture module. It generates nine synthetic 128 × 128 px patterns (diffuse staining, gradient, coarse blobs, fine noise, puncta, horizontal and diagonal fibres, a fibre mesh, and dim fibres) and computes the 13 Haralick features in the browser. In the texture lab you choose a pattern, the texture scale d, the number of gray levels N and the direction (00–03 or their mean), and see the binned image, the co-occurrence matrix, Contrast and Correlation by direction with an anisotropy value, the matching CellProfiler column name, and where the pattern ranks among the nine for every feature. A fingerprint table compares all patterns against all features, and one card per feature gives its meaning, formula, and the lowest- and highest-scoring patterns at the current settings. A last section gives practical advice for real cells (which features to start with, brightness dependence, gray levels, scale, directions). Nothing is uploaded; all calculations run locally.",
+      "tags": [
+        "texture",
+        "haralick",
+        "cellprofiler",
+        "glcm",
+        "feature-interpretation",
+        "browser",
+        "teaching"
+      ],
+      "path": "scripts/html/haralick-texture-guide/Haralick_Texture_Visual_Guide.html",
+      "extension": ".html",
+      "supporting_files": [],
+      "versions": [],
+      "requirements": [
+        "A modern web browser",
+        "Internet connection only for the IBM Plex fonts from Google Fonts; without it the page works with system fonts"
+      ],
+      "usage": [
+        "Download Haralick_Texture_Visual_Guide.html and double-click it to open it in the browser.",
+        "In the Texture lab, pick a pattern and change the scale, gray levels and direction; the image, matrix and feature strips update.",
+        "Use the Things to try buttons for guided comparisons, or click a row of the Feature fingerprints table to load that pattern."
+      ],
+      "inputs": [],
+      "outputs": [],
+      "warnings": [
+        "Values use the standard Haralick (1973) definitions with log base 2 and binning on the absolute 0–1 intensity scale; absolute numbers can differ from CellProfiler's output, but the trends should match.",
+        "The patterns are synthetic; the page does not load your own images.",
+        "The column name shown uses aSMA as an example channel name."
+      ],
+      "tested_on": null,
+      "example": false,
+      "created": null,
+      "added": "2026-11-28"
     }
   ]
 }
