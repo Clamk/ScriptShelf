@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haralick Texture Visual Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: intro steps → interactive lab (patterns | image + matrix | feature strips) → fingerprint table → feature cards → notes */
+  --bg:#f3f5f7;
+  --surface:#ffffff;
+  --ink:#16202a;
+  --muted:#5a6676;
+  --line:#dbe1e7;
+  --accent:#0d7782;
+  --accent-ink:#ffffff;
+  --pick:#b0127c;
+  --font-body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1318; --surface:#151c23; --ink:#e3e8ed; --muted:#95a2af; --line:#27323c;
+    --accent:#3cb5c0; --accent-ink:#04181a; --pick:#f25cc6; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1318; --surface:#151c23; --ink:#e3e8ed; --muted:#95a2af; --line:#27323c;
+  --accent:#3cb5c0; --accent-ink:#04181a; --pick:#f25cc6; color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.55}
+main{max-width:1200px;margin:0 auto;padding:32px 20px 56px;display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:30px;font-weight:600;letter-spacing:-.01em}
+h2{font-size:21px;font-weight:600}
+h3{font-size:15px;font-weight:600}
+p{margin:0}
+.lede{max-width:68ch;color:var(--muted);font-size:16px;margin-top:8px}
+code,.mono{font-family:var(--font-mono);font-size:.92em}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px}
+section{display:flex;flex-direction:column;gap:14px}
+.section-head{display:flex;flex-direction:column;gap:4px;max-width:75ch}
+
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr) 230px;gap:14px;align-items:stretch}
+.step{display:flex;flex-direction:column;gap:6px}
+.step .n{font-family:var(--font-mono);font-size:12px;color:var(--accent);font-weight:500}
+.step-fig{display:flex;align-items:center;justify-content:center}
+.step-fig svg{width:100%;max-width:200px;height:auto}
+
+/* Lab */
+.lab{display:grid;grid-template-columns:250px minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}
+.picker{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pat{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:center;padding:5px;border-radius:8px;border:1px solid transparent;text-align:center}
+.pat img{width:100%;aspect-ratio:1;image-rendering:pixelated;border-radius:4px;display:block}
+.pat span{font-size:11.5px;line-height:1.25;color:var(--muted)}
+.pat:hover{border-color:var(--line)}
+.pat[aria-pressed="true"]{border-color:var(--pick);background:color-mix(in srgb,var(--pick) 8%,transparent)}
+.pat[aria-pressed="true"] span{color:var(--ink);font-weight:500}
+.pat:focus-visible,.seg button:focus-visible,.try button:focus-visible,tr[data-pid]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.controls{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.ctl{display:flex;flex-direction:column;gap:6px}
+.ctl label,.ctl .lbl{font-size:12.5px;font-weight:500;color:var(--muted);display:flex;justify-content:space-between}
+.ctl output{font-family:var(--font-mono);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{all:unset;cursor:pointer;font-family:var(--font-mono);font-size:12.5px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--surface)}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.check{display:flex;gap:8px;align-items:center;font-size:13px}
+.check input{accent-color:var(--accent)}
+
+.viewer{display:flex;flex-direction:column;gap:14px}
+.imgs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;display:flex;flex-direction:column;gap:6px}
+figure canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;border-radius:6px;display:block;background:#000}
+figcaption{font-size:12.5px;color:var(--muted)}
+.colname{font-family:var(--font-mono);font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:nowrap}
+.colname b{color:var(--accent);font-weight:500}
+.desc{font-size:14px}
+
+.dirprof{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dp h3{font-size:13px;margin-bottom:6px}
+.dprow{display:grid;grid-template-columns:52px 1fr 48px;gap:8px;align-items:center;font-size:12.5px;font-variant-numeric:tabular-nums}
+.dprow .arr{font-family:var(--font-mono);color:var(--muted)}
+.dprow .bar{height:9px;background:var(--bg);border-radius:3px;overflow:hidden;border:1px solid var(--line)}
+.dprow .bar i{display:block;height:100%;background:var(--accent)}
+.dprow .v{text-align:right;font-family:var(--font-mono)}
+.dp .an{margin-top:6px;font-size:12.5px}
+.dp .an b{font-family:var(--font-mono);color:var(--pick);font-weight:500}
+
+.feats{display:flex;flex-direction:column;gap:2px}
+.feats-head{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.frow{display:grid;grid-template-columns:150px minmax(0,1fr) 64px;gap:10px;align-items:center;padding:4px 0}
+.frow .fn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .fv{font-family:var(--font-mono);font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
+.strip{position:relative;height:16px}
+.strip::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:var(--line);border-radius:1px}
+.dot{position:absolute;top:4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--muted);opacity:.45}
+.dot.sel{top:1px;width:14px;height:14px;margin-left:-7px;background:var(--pick);opacity:1;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--pick)}
+.strip-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+
+.try{display:flex;flex-direction:column;gap:6px}
+.try button{all:unset;cursor:pointer;font-size:13px;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);line-height:1.35}
+.try button:hover{border-color:var(--accent)}
+.try button b{font-weight:600}
+
+/* Fingerprint */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 7px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--muted);font-size:11.5px;vertical-align:bottom}
+th.sep,td.sep{border-left:2px solid var(--line)}
+td.pn{text-align:left;display:flex;gap:8px;align-items:center;font-size:13px}
+td.pn img{width:26px;height:26px;image-rendering:pixelated;border-radius:3px}
+tr[data-pid]{cursor:pointer}
+tr[data-pid]:hover td{outline:1px solid transparent}
+tr.selrow td.pn{color:var(--pick);font-weight:600}
+td.cell{font-family:var(--font-mono);font-size:11.5px}
+
+/* Cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;gap:8px}
+.card .concept{font-size:12.5px;color:var(--muted);margin-top:-4px}
+.card .higher{font-size:13.5px}
+.card .higher b{color:var(--accent);font-weight:600}
+.card .formula{font-family:var(--font-mono);font-size:12.5px;background:var(--bg);border-radius:6px;padding:6px 8px;overflow-x:auto;white-space:nowrap}
+.lowhigh{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+.lh{display:flex;gap:8px;align-items:center}
+.lh img{width:46px;height:46px;image-rendering:pixelated;border-radius:4px;flex:none}
+.lh div{font-size:12px;line-height:1.3}
+.lh .tag{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.card .mirror{font-size:12px;color:var(--muted)}
+
+/* Notes */
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.note h3{margin-bottom:4px}
+.note p{font-size:14px}
+footer{font-size:12.5px;color:var(--muted);max-width:90ch;border-top:1px solid var(--line);padding-top:14px}
+
+@media (max-width:1080px){
+  .lab{grid-template-columns:240px minmax(0,1fr)}
+  .lab .featcol{grid-column:1 / -1}
+  .steps{grid-template-columns:1fr 1fr}
+}
+@media (max-width:700px){
+  .lab{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .dirprof{grid-template-columns:1fr}
+  .frow{grid-template-columns:118px minmax(0,1fr) 56px}
+  h1{font-size:25px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Haralick texture features, visually</h1>
+  <p class="lede">CellProfiler's MeasureTexture turns a pattern into 13 numbers. This page generates synthetic test patterns, computes the same features in your browser, and shows which patterns push each number up or down.</p>
+</header>
+
+<section aria-labelledby="how">
+  <div class="section-head"><h2 id="how">How a texture value is made</h2></div>
+  <div class="steps">
+    <div class="panel step"><span class="n">STEP 1 · BIN</span><h3>Bin intensities into N gray levels</h3><p class="small muted">N is the last number in the column name (8, 16 … 256). Fewer levels make a coarser but steadier measurement.</p></div>
+    <div class="panel step"><span class="n">STEP 2 · PAIR</span><h3>Pair each pixel with its neighbour d px away</h3><p class="small muted">One direction at a time. Counting how often gray level <i>i</i> sits next to level <i>j</i> gives the co-occurrence matrix, p(i, j).</p></div>
+    <div class="panel step"><span class="n">STEP 3 · SUMMARISE</span><h3>Each feature is one statistic of the matrix</h3><p class="small muted">Weight near the diagonal means neighbours look alike. Weight far from it means big brightness jumps between neighbours.</p></div>
+    <div class="panel step-fig" aria-label="Diagram: a reference pixel and its four neighbours at distance 2">
+      <svg viewBox="0 0 150 150" role="img">
+        <title>Reference pixel and the four neighbour directions at distance d = 2</title>
+        <g id="grid"></g>
+        <text x="75" y="146" text-anchor="middle" font-size="10" fill="currentColor" style="fill:var(--muted);font-family:var(--font-mono)">d = 2 · 00 → 01 ↘ 02 ↓ 03 ↙</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="lab">
+  <div class="section-head">
+    <h2 id="lab">Texture lab</h2>
+    <p class="muted small">Pick a pattern and change the settings. The dot strips place the selected pattern (pink) among all nine patterns, from lowest to highest value.</p>
+  </div>
+  <div class="lab">
+    <div class="panel">
+      <div class="picker" id="picker" role="group" aria-label="Test patterns"></div>
+      <div class="controls">
+        <div class="ctl">
+          <label for="scale">Texture scale, d <output id="scaleOut">3 px</output></label>
+          <input type="range" id="scale" min="1" max="10" step="1" value="3">
+        </div>
+        <div class="ctl">
+          <span class="lbl">Gray levels, N</span>
+          <div class="seg" id="levels" role="group" aria-label="Gray levels"></div>
+        </div>
+        <div class="ctl">
+          <span class="lbl">Direction</span>
+          <div class="seg" id="dirs" role="group" aria-label="Direction"></div>
+        </div>
+        <label class="check" for="binned"><input type="checkbox" id="binned"> Show the binned image</label>
+      </div>
+    </div>
+
+    <div class="viewer">
+      <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+        <div class="imgs">
+          <figure><canvas id="img" width="128" height="128"></canvas><figcaption id="imgCap">Pattern, 128 × 128 px</figcaption></figure>
+          <figure><canvas id="mat" width="16" height="16"></canvas><figcaption>Co-occurrence matrix p(i, j), log scale. Rows: pixel level i. Columns: neighbour level j. Diagonal runs top-left to bottom-right.</figcaption></figure>
+        </div>
+        <p class="desc" id="patDesc"></p>
+        <div class="colname" id="colname" aria-label="Matching CellProfiler column name"></div>
+      </div>
+      <div class="panel">
+        <div class="dirprof">
+          <div class="dp" id="dpC"></div>
+          <div class="dp" id="dpR"></div>
+        </div>
+        <p class="small muted" style="margin-top:10px">Diagonal directions (01, 03) compare pixels √2 × d apart, so even a pattern with no preferred direction, like Coarse blobs, shows slightly higher diagonal Contrast. Keep this in mind when reading small anisotropy values.</p>
+      </div>
+      <div class="panel">
+        <h3 style="margin-bottom:8px">Things to try</h3>
+        <div class="try" id="try"></div>
+      </div>
+    </div>
+
+    <div class="panel featcol">
+      <div class="feats-head"><span>Feature</span><span>lowest ← among the 9 patterns → highest</span><span>value</span></div>
+      <div class="feats" id="feats"></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="fp">
+  <div class="section-head">
+    <h2 id="fp">Feature fingerprints</h2>
+    <p class="muted small">Every pattern against every feature at the current lab settings. Shading is relative within each column: darkest = highest of the nine. Click a row to load that pattern in the lab.</p>
+  </div>
+  <div class="tablewrap"><table id="fpTable"></table></div>
+</section>
+
+<section aria-labelledby="cards">
+  <div class="section-head">
+    <h2 id="cards">The 13 features</h2>
+    <p class="muted small">The low and high examples are the patterns that score lowest and highest at the current lab settings, so they change as you move the controls. p₊(k) is the distribution of i + j (pair brightness); p₋(k) is the distribution of |i − j| (jump size).</p>
+  </div>
+  <div class="cards" id="cardGrid"></div>
+</section>
+
+<section aria-labelledby="use">
+  <div class="section-head"><h2 id="use">Using them on real cells</h2></div>
+  <div class="notes">
+    <div class="panel note"><h3>Start with 3 to 5 features</h3><p>Many move together. Contrast mirrors InverseDifferenceMoment, Entropy mirrors AngularSecondMoment, and SumAverage mostly repeats mean intensity.</p></div>
+    <div class="panel note"><h3>Texture follows brightness</h3><p>Compare “Fibres →” and “Dim fibres →”: same structure, different values. Check any texture difference against MeanIntensity before calling it organisation.</p></div>
+    <div class="panel note"><h3>Use 8 to 16 gray levels on single cells</h3><p>256 levels on a few hundred pixels fill the matrix sparsely, and the features get noisy. Watch the matrix change when you switch N.</p></div>
+    <div class="panel note"><h3>Match the scale to the structure</h3><p>Use the fibre width or spacing for stress fibres, and the spot size for puncta. Running two scales shows at which size a change happens.</p></div>
+    <div class="panel note"><h3>Directions: average them, or compare them</h3><p>The mean of 00–03 is rotation-independent. The anisotropy of Contrast, (max − min) / (max + min), measures how aligned fibres are.</p></div>
+  </div>
+</section>
+
+<footer>
+  Values are computed in this page with the standard Haralick (1973) definitions on a symmetric co-occurrence matrix, with log base 2. Intensities are binned on the absolute 0–1 scale, so dim patterns use fewer bins. Absolute numbers can differ from CellProfiler's output (binning and edge details), but the trends should match. All patterns are synthetic, 128 × 128 px, generated from a fixed random seed.
+</footer>
+</main>
+
+<script>
+/*PURE-START*/
+const W = 128;
+
+function rng(seed){
+  return function(){
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function gauss(r){ let u = 0; while(u === 0) u = r(); return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*r()); }
+
+function blur(a, s){
+  const rad = Math.ceil(s*3), k = [];
+  let sum = 0;
+  for(let i=-rad;i<=rad;i++){ const v = Math.exp(-i*i/(2*s*s)); k.push(v); sum += v; }
+  for(let i=0;i<k.length;i++) k[i] /= sum;
+  const tmp = new Float32Array(W*W), out = new Float32Array(W*W);
+  for(let y=0;y<W;y++) for(let x=0;x<W;x++){
+    let acc = 0; for(let i=-rad;i<=rad;i++) acc += k[i+rad]*a[y*W + ((x+i+W*4)%W)];
+    tmp[y*W+x] = acc;
+  }
+  for(let y=0;y<W;y++) for(let x=0;x<W;x++){
+    let acc = 0; for(let i=-rad;i<=rad;i++) acc += k[i+rad]*tmp[((y+i+W*4)%W)*W + x];
+    out[y*W+x] = acc;
+  }
+  return out;
+}
+function rescale(a, lo, hi){
+  let mn = Infinity, mx = -Infinity;
+  for(const v of a){ if(v<mn) mn=v; if(v>mx) mx=v; }
+  const out = new Float32Array(a.length);
+  for(let i=0;i<a.length;i++) out[i] = lo + (a[i]-mn)/(mx-mn || 1)*(hi-lo);
+  return out;
+}
+function clamp01(a){ for(let i=0;i<a.length;i++) a[i] = Math.min(1, Math.max(0, a[i])); return a; }
+function noiseField(r){ const a = new Float32Array(W*W); for(let i=0;i<a.length;i++) a[i] = gauss(r); return a; }
+
+function addLine(a, x0, y0, x1, y1, amp, w){
+  const minx = Math.max(0, Math.floor(Math.min(x0,x1)-4)), maxx = Math.min(W-1, Math.ceil(Math.max(x0,x1)+4));
+  const miny = Math.max(0, Math.floor(Math.min(y0,y1)-4)), maxy = Math.min(W-1, Math.ceil(Math.max(y0,y1)+4));
+  const dx = x1-x0, dy = y1-y0, L2 = dx*dx + dy*dy || 1;
+  for(let y=miny;y<=maxy;y++) for(let x=minx;x<=maxx;x++){
+    let t = ((x-x0)*dx + (y-y0)*dy)/L2; t = Math.max(0, Math.min(1, t));
+    const px = x0 + t*dx - x, py = y0 + t*dy - y, d2 = px*px + py*py;
+    if(d2 < 16) a[y*W+x] += amp*Math.exp(-d2/(2*w*w));
+  }
+}
+
+function makeFibres(seed, angleDeg){
+  const r = rng(seed), th = angleDeg*Math.PI/180, c = Math.cos(th), s = Math.sin(th);
+  const fibres = [];
+  let p = -W;
+  while(p < W*1.5){
+    fibres.push({p0:p, ph:r()*6.283, wob:0.8 + r()*1.2, amp:0.62*(0.6 + 0.4*r()), w:0.8 + r()*0.4, mph:r()*6.283});
+    p += 8*(0.75 + 0.5*r());
+  }
+  const a = new Float32Array(W*W);
+  for(let y=0;y<W;y++) for(let x=0;x<W;x++){
+    const along = x*c + y*s, perp = -x*s + y*c;
+    let v = 0.12 + 0.025*gauss(r);
+    for(const f of fibres){
+      const d = perp - (f.p0 + f.wob*Math.sin(along/18 + f.ph));
+      if(d > -4 && d < 4) v += f.amp*(0.75 + 0.25*Math.sin(along/23 + f.mph))*Math.exp(-d*d/(2*f.w*f.w));
+    }
+    a[y*W+x] = v;
+  }
+  return clamp01(a);
+}
+
+function makePatterns(){
+  const P = {};
+  { // Diffuse
+    const r = rng(11), low = rescale(blur(noiseField(r), 12), 0.45, 0.6);
+    for(let i=0;i<low.length;i++) low[i] += 0.02*gauss(r);
+    P.diffuse = clamp01(low);
+  }
+  { // Gradient
+    const r = rng(12), a = new Float32Array(W*W);
+    for(let y=0;y<W;y++) for(let x=0;x<W;x++) a[y*W+x] = 0.15 + 0.7*x/(W-1) + 0.01*gauss(r);
+    P.gradient = clamp01(a);
+  }
+  P.blobs = clamp01(rescale(blur(noiseField(rng(13)), 4), 0.1, 0.9));
+  { // Fine noise
+    const r = rng(14), a = new Float32Array(W*W);
+    for(let i=0;i<a.length;i++) a[i] = 0.1 + 0.8*r();
+    P.noise = a;
+  }
+  { // Puncta
+    const r = rng(15), a = new Float32Array(W*W);
+    for(let i=0;i<a.length;i++) a[i] = 0.12 + 0.02*gauss(r);
+    for(let n=0;n<70;n++){
+      const cx = r()*W, cy = r()*W, sg = 1.3 + r()*0.7, amp = 0.5 + r()*0.3;
+      for(let y=Math.max(0,Math.floor(cy-6));y<=Math.min(W-1,Math.ceil(cy+6));y++)
+        for(let x=Math.max(0,Math.floor(cx-6));x<=Math.min(W-1,Math.ceil(cx+6));x++){
+          const d2 = (x-cx)**2 + (y-cy)**2; a[y*W+x] += amp*Math.exp(-d2/(2*sg*sg));
+        }
+    }
+    P.puncta = clamp01(a);
+  }
+  P.fibH = makeFibres(16, 0);
+  P.fibD = makeFibres(17, 45);
+  { // Mesh
+    const r = rng(18), a = new Float32Array(W*W);
+    for(let i=0;i<a.length;i++) a[i] = 0.12 + 0.025*gauss(r);
+    for(let n=0;n<90;n++){
+      const cx = r()*W, cy = r()*W, L = 18 + r()*30, th = r()*Math.PI, dx = Math.cos(th)*L/2, dy = Math.sin(th)*L/2;
+      addLine(a, cx-dx, cy-dy, cx+dx, cy+dy, 0.45 + r()*0.3, 0.8 + r()*0.4);
+    }
+    P.mesh = clamp01(a);
+  }
+  P.dim = P.fibH.map(v => v*0.3);
+  return P;
+}
+
+const DIRS = [
+  {id:"00", dr:0, dc:1,  arrow:"→", name:"horizontal"},
+  {id:"01", dr:1, dc:1,  arrow:"↘", name:"diagonal"},
+  {id:"02", dr:1, dc:0,  arrow:"↓", name:"vertical"},
+  {id:"03", dr:1, dc:-1, arrow:"↙", name:"anti-diagonal"}
+];
+
+function quantize(a, N){
+  const q = new Uint16Array(a.length);
+  for(let i=0;i<a.length;i++) q[i] = Math.min(N-1, Math.floor(a[i]*N));
+  return q;
+}
+
+function glcm(q, N, d, dir){
+  const m = new Float64Array(N*N), dr = dir.dr*d, dc = dir.dc*d;
+  let n = 0;
+  for(let r=0;r<W;r++){
+    const r2 = r + dr; if(r2 < 0 || r2 >= W) continue;
+    for(let c=0;c<W;c++){
+      const c2 = c + dc; if(c2 < 0 || c2 >= W) continue;
+      const a = q[r*W+c], b = q[r2*W+c2];
+      m[a*N+b]++; m[b*N+a]++; n += 2;
+    }
+  }
+  for(let i=0;i<m.length;i++) m[i] /= n;
+  return m;
+}
+
+function haralick(p, N){
+  const px = new Float64Array(N);
+  for(let i=0;i<N;i++){ let s = 0; for(let j=0;j<N;j++) s += p[i*N+j]; px[i] = s; }
+  let mu = 0, m2 = 0;
+  for(let i=0;i<N;i++){ mu += i*px[i]; m2 += i*i*px[i]; }
+  const vx = m2 - mu*mu;
+  const pp = new Float64Array(2*N-1), pm = new Float64Array(N);
+  let asm = 0, ij = 0, idm = 0, ent = 0, hxy1 = 0, hxy2 = 0;
+  for(let i=0;i<N;i++){
+    if(px[i] === 0) continue;
+    for(let j=0;j<N;j++){
+      const pij = px[i]*px[j];
+      if(pij > 0) hxy2 -= pij*Math.log2(pij);
+      const v = p[i*N+j];
+      if(v === 0) continue;
+      const d = i - j;
+      asm += v*v; ij += i*j*v; idm += v/(1 + d*d); ent -= v*Math.log2(v);
+      pp[i+j] += v; pm[d < 0 ? -d : d] += v; hxy1 -= v*Math.log2(pij);
+    }
+  }
+  let contrast = 0, dmu = 0;
+  for(let k=0;k<N;k++){ contrast += k*k*pm[k]; dmu += k*pm[k]; }
+  let dvar = 0, dent = 0;
+  for(let k=0;k<N;k++){ dvar += (k-dmu)**2*pm[k]; if(pm[k] > 0) dent -= pm[k]*Math.log2(pm[k]); }
+  let sa = 0; for(let k=0;k<2*N-1;k++) sa += k*pp[k];
+  let sv = 0, se = 0;
+  for(let k=0;k<2*N-1;k++){ sv += (k-sa)**2*pp[k]; if(pp[k] > 0) se -= pp[k]*Math.log2(pp[k]); }
+  let hx = 0; for(let i=0;i<N;i++) if(px[i] > 0) hx -= px[i]*Math.log2(px[i]);
+  const corr = vx > 1e-12 ? (ij - mu*mu)/vx : 1;
+  const im1 = hx > 0 ? (ent - hxy1)/hx : 0;
+  const im2 = Math.sqrt(Math.max(0, 1 - Math.exp(-2*(hxy2 - ent))));
+  return [asm, contrast, corr, vx, idm, sa, sv, se, ent, dvar, dent, im1, im2];
+}
+/*PURE-END*/
+
+const FEATS = [
+  {key:"AngularSecondMoment", short:"ASM", concept:"Uniformity, orderliness", higher:"uniform and ordered: a few pixel-pair types make up the image", formula:"Σ p(i,j)²", mirror:"Mirror of Entropy."},
+  {key:"Contrast", short:"Contrast", concept:"Local variation", higher:"rough: big brightness jumps between neighbours", formula:"Σ (i−j)² · p(i,j)", mirror:"Mirror of InverseDifferenceMoment."},
+  {key:"Correlation", short:"Corr", concept:"Neighbour predictability", higher:"predictable: a pixel tells you its neighbour (smooth, or structures larger than d)", formula:"Σ (i−μ)(j−μ) · p(i,j) / σ²"},
+  {key:"Variance", short:"Var", concept:"Spread of gray levels", higher:"heterogeneous: brightness values spread widely", formula:"Σ (i−μ)² · p(i,j)"},
+  {key:"InverseDifferenceMoment", short:"IDM", concept:"Homogeneity, smoothness", higher:"smooth: neighbours look alike", formula:"Σ p(i,j) / (1 + (i−j)²)", mirror:"Mirror of Contrast."},
+  {key:"SumAverage", short:"SumAvg", concept:"Mean brightness of pixel pairs", higher:"bright overall; it tracks mean intensity", formula:"Σ k · p₊(k)"},
+  {key:"SumVariance", short:"SumVar", concept:"Spread of pair brightness", higher:"mixed: very dark and very bright regions in one object", formula:"Σ (k − SumAverage)² · p₊(k)"},
+  {key:"SumEntropy", short:"SumEnt", concept:"Unpredictable pair brightness", higher:"varied: hard to guess how bright a pair of neighbours is", formula:"−Σ p₊(k) · log₂ p₊(k)"},
+  {key:"Entropy", short:"Entropy", concept:"Disorder, complexity", higher:"disordered: many pixel-pair types are about equally likely", formula:"−Σ p(i,j) · log₂ p(i,j)", mirror:"Mirror of AngularSecondMoment."},
+  {key:"DifferenceVariance", short:"DiffVar", concept:"Variability of jump size", higher:"irregular: smooth areas mixed with sharp edges", formula:"Σ (k − μ₋)² · p₋(k)"},
+  {key:"DifferenceEntropy", short:"DiffEnt", concept:"Unpredictable jump size", higher:"unpredictable: hard to guess the size of the next jump", formula:"−Σ p₋(k) · log₂ p₋(k)"},
+  {key:"InfoMeas1", short:"InfoM1", concept:"Dependence via information, version 1", higher:"independent neighbours, so less structure. This one reads backwards: values are ≤ 0, so higher means closer to 0", formula:"(HXY − HXY1) / max(HX, HY)"},
+  {key:"InfoMeas2", short:"InfoM2", concept:"Dependence via information, version 2", higher:"dependent neighbours: more spatial structure, linear or not", formula:"√(1 − exp(−2 · (HXY2 − HXY)))"}
+];
+
+const PATS = [
+  {id:"diffuse",  name:"Diffuse",       desc:"Smooth, low-contrast staining with slow variation, like diffuse cytoplasmic signal."},
+  {id:"gradient", name:"Gradient",      desc:"A slow left-to-right brightness ramp. Neighbours are almost identical, so Correlation is very high."},
+  {id:"blobs",    name:"Coarse blobs",  desc:"Bright and dark patches about 10 px across. Change the scale to see when d becomes larger than the patches."},
+  {id:"noise",    name:"Fine noise",    desc:"Every pixel is random. Neighbours carry no information about each other, at any scale."},
+  {id:"puncta",   name:"Puncta",        desc:"Small bright spots, 3–4 px across, on a dark background. Most of the image is uniform background."},
+  {id:"fibH",     name:"Fibres →",      desc:"Parallel fibres running horizontally, about 8 px apart. Along the fibres (00 →) pixels match; across them (02 ↓) they jump."},
+  {id:"fibD",     name:"Fibres ↘",      desc:"The same kind of fibres, running diagonally. The low-Contrast direction moves to 01 ↘."},
+  {id:"mesh",     name:"Fibre mesh",    desc:"Short fibres in every direction. Fibre-like texture, but no preferred direction, so anisotropy stays low."},
+  {id:"dim",      name:"Dim fibres →",  desc:"Exactly “Fibres →”, at 30 % of the brightness. Same structure, fewer gray levels used, different values."}
+];
+
+const LEVELS = [8, 16, 32, 64, 256];
+const state = {pattern:"fibH", scale:3, levels:16, dir:"mean", binned:false};
+
+const RAW = makePatterns();
+const THUMB = {};
+let RES = {};
+
+function toDataURL(a){
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = W;
+  drawGray(cv, a); return cv.toDataURL();
+}
+function drawGray(cv, a){
+  const ctx = cv.getContext("2d"), im = ctx.createImageData(W, W);
+  for(let i=0;i<a.length;i++){ const v = Math.round(a[i]*255); im.data[i*4]=v; im.data[i*4+1]=v; im.data[i*4+2]=v; im.data[i*4+3]=255; }
+  ctx.putImageData(im, 0, 0);
+}
+
+function compute(){
+  const N = state.levels, d = state.scale;
+  RES = {};
+  for(const p of PATS){
+    const q = quantize(RAW[p.id], N);
+    const mats = DIRS.map(dir => glcm(q, N, d, dir));
+    const perDir = mats.map(m => haralick(m, N));
+    const mean = perDir[0].map((_, k) => perDir.reduce((s, f) => s + f[k], 0)/4);
+    const C = perDir.map(f => f[1]), R = perDir.map(f => f[2]);
+    const cmax = Math.max(...C), cmin = Math.min(...C);
+    RES[p.id] = {q, mats, perDir, mean,
+      anisoC: (cmax - cmin)/((cmax + cmin) || 1),
+      anisoR: Math.max(...R) - Math.min(...R)};
+  }
+}
+function vals(pid){
+  const r = RES[pid];
+  if(state.dir === "mean") return r.mean;
+  return r.perDir[DIRS.findIndex(d => d.id === state.dir)];
+}
+function fmt(v){
+  if(!isFinite(v)) return "—";
+  const a = Math.abs(v);
+  if(a >= 100) return v.toFixed(0);
+  if(a >= 10) return v.toFixed(1);
+  if(a >= 1) return v.toFixed(2);
+  if(a === 0) return "0";
+  return v.toPrecision(2);
+}
+function range(k){
+  const xs = PATS.map(p => vals(p.id)[k]);
+  return [Math.min(...xs), Math.max(...xs)];
+}
+
+const RAMP = [[0,[10,12,22]],[0.25,[59,15,111]],[0.5,[140,41,129]],[0.75,[222,73,104]],[1,[252,253,191]]];
+function ramp(t){
+  for(let i=1;i<RAMP.length;i++){
+    if(t <= RAMP[i][0]){
+      const [t0,c0] = RAMP[i-1], [t1,c1] = RAMP[i], u = (t - t0)/(t1 - t0);
+      return c0.map((c, j) => Math.round(c + (c1[j] - c)*u));
+    }
+  }
+  return RAMP[RAMP.length-1][1];
+}
+
+/* ---------- rendering ---------- */
+const $ = id => document.getElementById(id);
+
+function renderStaticDiagram(){
+  const g = $("grid"), n = 7, s = 18, off = 75 - n*s/2 - 0, ns = "http://www.w3.org/2000/svg";
+  const targets = {"3,5":1, "5,5":1, "5,3":1, "5,1":1};
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++){
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("x", off + c*s); rect.setAttribute("y", 6 + r*s);
+    rect.setAttribute("width", s-1); rect.setAttribute("height", s-1); rect.setAttribute("rx", 2);
+    let fill = "var(--bg)";
+    if(r === 3 && c === 3) fill = "var(--accent)";
+    else if(targets[r+","+c]) fill = "var(--pick)";
+    rect.setAttribute("style", "fill:" + fill + ";stroke:var(--line)");
+    g.appendChild(rect);
+  }
+}
+
+function renderControls(){
+  $("picker").innerHTML = PATS.map(p =>
+    `<button class="pat" data-pid="${p.id}" aria-pressed="${p.id === state.pattern}"><img src="${THUMB[p.id]}" alt=""><span>${p.name}</span></button>`).join("");
+  $("levels").innerHTML = LEVELS.map(n => `<button data-n="${n}" aria-pressed="${n === state.levels}">${n}</button>`).join("");
+  $("dirs").innerHTML = DIRS.map(d => `<button data-d="${d.id}" aria-pressed="${d.id === state.dir}" title="${d.name}">${d.arrow} ${d.id}</button>`).join("")
+    + `<button data-d="mean" aria-pressed="${state.dir === "mean"}" title="Average of the 4 directions">Mean</button>`;
+  $("scale").value = state.scale; $("scaleOut").textContent = state.scale + " px";
+  $("binned").checked = state.binned;
+}
+
+function renderImage(){
+  const a = RAW[state.pattern], N = state.levels;
+  if(state.binned){
+    const q = RES[state.pattern].q, b = new Float32Array(W*W);
+    for(let i=0;i<b.length;i++) b[i] = (q[i] + 0.5)/N;
+    drawGray($("img"), b);
+  } else drawGray($("img"), a);
+  const used = new Set(RES[state.pattern].q).size;
+  $("imgCap").textContent = (state.binned ? `Binned into ${N} levels` : "Pattern") + ` · uses ${used} of ${N} gray levels`;
+  const p = PATS.find(p => p.id === state.pattern);
+  $("patDesc").innerHTML = `<b>${p.name}.</b> ${p.desc}`;
+}
+
+function renderMatrix(){
+  const N = state.levels, r = RES[state.pattern], cv = $("mat");
+  let m;
+  if(state.dir === "mean"){ m = new Float64Array(N*N); for(const mm of r.mats) for(let i=0;i<m.length;i++) m[i] += mm[i]/4; }
+  else m = r.mats[DIRS.findIndex(d => d.id === state.dir)];
+  cv.width = N; cv.height = N;
+  let mx = 0; for(const v of m) if(v > mx) mx = v;
+  const ctx = cv.getContext("2d"), im = ctx.createImageData(N, N), K = 2e4;
+  for(let i=0;i<m.length;i++){
+    const t = m[i] > 0 ? Math.log1p(m[i]*K)/Math.log1p(mx*K) : 0;
+    const c = ramp(t); im.data[i*4]=c[0]; im.data[i*4+1]=c[1]; im.data[i*4+2]=c[2]; im.data[i*4+3]=255;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+
+function renderColname(){
+  const dirTxt = state.dir === "mean" ? "00…03 (averaged)" : state.dir;
+  $("colname").innerHTML = `Texture_<b>Contrast</b>_aSMA_<b>${state.scale}</b>_<b>${dirTxt}</b>_<b>${state.levels}</b>`;
+}
+
+function renderDirProfile(){
+  const r = RES[state.pattern];
+  const C = r.perDir.map(f => f[1]), R = r.perDir.map(f => f[2]), cmax = Math.max(...C) || 1;
+  const rows = (vs, scale) => DIRS.map((d, i) =>
+    `<div class="dprow"><span class="arr">${d.arrow} ${d.id}</span><span class="bar"><i style="width:${Math.max(0, vs[i]/scale*100).toFixed(1)}%"></i></span><span class="v">${fmt(vs[i])}</span></div>`).join("");
+  $("dpC").innerHTML = `<h3>Contrast by direction</h3>${rows(C, cmax)}<p class="an">Anisotropy (max − min) / (max + min) = <b>${r.anisoC.toFixed(2)}</b></p>`;
+  $("dpR").innerHTML = `<h3>Correlation by direction</h3>${rows(R, 1)}<p class="an">Anisotropy max − min = <b>${r.anisoR.toFixed(2)}</b></p>`;
+}
+
+function renderFeats(){
+  const sel = vals(state.pattern);
+  $("feats").innerHTML = FEATS.map((f, k) => {
+    const [mn, mx] = range(k), span = (mx - mn) || 1;
+    const dots = PATS.map(p => {
+      const v = vals(p.id)[k], t = (v - mn)/span*100, isSel = p.id === state.pattern;
+      return `<span class="dot${isSel ? " sel" : ""}" style="left:${t.toFixed(1)}%" title="${p.name}: ${fmt(v)}"></span>`;
+    });
+    const selIdx = PATS.findIndex(p => p.id === state.pattern);
+    dots.push(dots.splice(selIdx, 1)[0]);
+    return `<div class="frow" title="Higher means more ${f.higher}"><span class="fn">${f.key}</span><span class="strip">${dots.join("")}</span><span class="fv">${fmt(sel[k])}</span></div>`;
+  }).join("");
+}
+
+function renderFingerprint(){
+  const head = `<thead><tr><th style="text-align:left">Pattern</th>${FEATS.map(f => `<th title="${f.key}">${f.short}</th>`).join("")}<th class="sep" title="Contrast anisotropy (max−min)/(max+min)">Contrast<br>aniso.</th><th title="Correlation anisotropy max−min">Corr<br>aniso.</th></tr></thead>`;
+  const extra = [PATS.map(p => RES[p.id].anisoC), PATS.map(p => RES[p.id].anisoR)];
+  const cell = (v, mn, mx, cls) => {
+    const t = (v - mn)/((mx - mn) || 1), pct = Math.round(8 + t*72);
+    const ink = t > 0.6 ? "var(--accent-ink)" : "var(--ink)";
+    return `<td class="cell ${cls||""}" style="background:color-mix(in srgb,var(--accent) ${pct}%,transparent);color:${ink}">${fmt(v)}</td>`;
+  };
+  const ranges = FEATS.map((_, k) => range(k));
+  const eR = extra.map(xs => [Math.min(...xs), Math.max(...xs)]);
+  const body = PATS.map((p, i) => {
+    const v = vals(p.id);
+    return `<tr data-pid="${p.id}" tabindex="0" class="${p.id === state.pattern ? "selrow" : ""}"><td class="pn"><img src="${THUMB[p.id]}" alt="">${p.name}</td>${v.map((x, k) => cell(x, ranges[k][0], ranges[k][1])).join("")}${cell(extra[0][i], eR[0][0], eR[0][1], "sep")}${cell(extra[1][i], eR[1][0], eR[1][1])}</tr>`;
+  }).join("");
+  $("fpTable").innerHTML = head + `<tbody>${body}</tbody>`;
+}
+
+function renderCards(){
+  $("cardGrid").innerHTML = FEATS.map((f, k) => {
+    let lo = PATS[0], hi = PATS[0];
+    for(const p of PATS){ if(vals(p.id)[k] < vals(lo.id)[k]) lo = p; if(vals(p.id)[k] > vals(hi.id)[k]) hi = p; }
+    return `<article class="panel card">
+      <h3>${f.key}</h3>
+      <p class="concept">${f.concept}</p>
+      <p class="higher"><b>Higher means more</b> ${f.higher}.</p>
+      <div class="formula">${f.formula}</div>
+      ${f.mirror ? `<p class="mirror">${f.mirror}</p>` : ""}
+      <div class="lowhigh">
+        <div class="lh"><img src="${THUMB[lo.id]}" alt="${lo.name}"><div><span class="tag">Lowest</span><br>${lo.name}<br><span class="muted mono">${fmt(vals(lo.id)[k])}</span></div></div>
+        <div class="lh"><img src="${THUMB[hi.id]}" alt="${hi.name}"><div><span class="tag">Highest</span><br>${hi.name}<br><span class="muted mono">${fmt(vals(hi.id)[k])}</span></div></div>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+const TRIES = [
+  {label:"<b>Fibres → vs Fibres ↘.</b> Watch the low-Contrast direction move from 00 to 01.", set:{pattern:"fibD", dir:"mean"}},
+  {label:"<b>Fibre mesh.</b> Fibre-like texture with no alignment: anisotropy drops.", set:{pattern:"mesh", dir:"mean"}},
+  {label:"<b>Dim fibres →.</b> Same structure at 30 % brightness: values shift anyway.", set:{pattern:"dim", dir:"mean", binned:true}},
+  {label:"<b>Coarse blobs at d = 1 vs 8.</b> Correlation falls once d exceeds the blob size.", set:{pattern:"blobs", scale:8}},
+  {label:"<b>256 gray levels.</b> The matrix gets sparse and dotted.", set:{levels:256}}
+];
+function renderTries(){
+  $("try").innerHTML = TRIES.map((t, i) => `<button data-try="${i}">${t.label}</button>`).join("");
+}
+
+function renderAll(recompute){
+  if(recompute) compute();
+  renderControls(); renderImage(); renderMatrix(); renderColname(); renderDirProfile(); renderFeats(); renderFingerprint(); renderCards();
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const pat = e.target.closest(".pat"); if(pat){ state.pattern = pat.dataset.pid; renderAll(false); return; }
+  const lv = e.target.closest("#levels button"); if(lv){ state.levels = +lv.dataset.n; renderAll(true); return; }
+  const dr = e.target.closest("#dirs button"); if(dr){ state.dir = dr.dataset.d; renderAll(false); return; }
+  const tr = e.target.closest("tr[data-pid]"); if(tr){ state.pattern = tr.dataset.pid; renderAll(false); $("lab").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); return; }
+  const tb = e.target.closest("[data-try]");
+  if(tb){
+    const t = TRIES[+tb.dataset.try], needs = ("scale" in t.set && t.set.scale !== state.scale) || ("levels" in t.set && t.set.levels !== state.levels);
+    Object.assign(state, t.set); renderAll(needs); return;
+  }
+});
+document.addEventListener("keydown", e => {
+  const tr = e.target.closest && e.target.closest("tr[data-pid]");
+  if(tr && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); state.pattern = tr.dataset.pid; renderAll(false); }
+});
+$("scale").addEventListener("input", e => { state.scale = +e.target.value; renderAll(true); });
+$("binned").addEventListener("change", e => { state.binned = e.target.checked; renderImage(); });
+
+for(const p of PATS) THUMB[p.id] = toDataURL(RAW[p.id]);
+renderStaticDiagram();
+renderTries();
+renderAll(true);
+</script>
+</body>
+</html>
