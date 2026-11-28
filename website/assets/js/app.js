@@ -71,6 +71,7 @@
     if (!path) return base;
     return base + "/" + (kind || "blob") + "/" + encodeURIComponent(r.branch) + "/" + path.split("/").map(encodeURIComponent).join("/");
   }
+  function githubFolderUrl(s) { return githubUrl(s.path.split("/").slice(0, -1).join("/"), "tree"); }
   function fmtDate(iso) {
     if (!iso) return "";
     var d = new Date(iso + "T00:00:00");
@@ -196,9 +197,11 @@
   }
 
   function rowHtml(s) {
-    return '<a class="row" href="#/script/' + encodeURIComponent(s.id) + '" data-id="' + esc(s.id) + '" aria-current="' + (s.id === selectedId) + '">' +
+    return '<div class="row" data-id="' + esc(s.id) + '" aria-current="' + (s.id === selectedId) + '">' +
+      '<a class="row__main" href="#/script/' + encodeURIComponent(s.id) + '">' +
       '<span class="row__name">' + esc(s.name) + "</span>" +
-      '<span class="row__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' + esc(catLabel(s.category)) + "</span></a>";
+      '<span class="row__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' + esc(catLabel(s.category)) + "</span></a>" +
+      '<a class="row__gh" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="View on GitHub" aria-label="View ' + esc(s.name) + ' on GitHub">' + ICON.gh + "</a></div>";
   }
 
   function previewHtml(s) {
@@ -216,6 +219,7 @@
       '<a class="btn btn--primary" href="#/script/' + encodeURIComponent(s.id) + '">Open full page</a>' +
       '<a class="btn" href="' + esc(s.path) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>" +
       '<button type="button" class="btn" id="previewCopy">' + ICON.copy + "<span>Copy code</span></button>" +
+      '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener">' + ICON.gh + "<span>View on GitHub</span></a>" +
       "</div>";
   }
 
@@ -250,7 +254,8 @@
     select(selectedId);
 
     rows.onclick = function (e) {
-      var r = e.target.closest(".row");
+      var link = e.target.closest(".row__main");
+      var r = link && link.parentNode;
       if (!r || !wide.matches || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
       e.preventDefault();                   // wide screens: show it in the preview instead of leaving the page
       select(r.getAttribute("data-id"));
@@ -259,9 +264,9 @@
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       var r = e.target.closest(".row");
       var next = r && (e.key === "ArrowDown" ? r.nextElementSibling : r.previousElementSibling);
-      if (!next) return;
+      if (!next || !next.classList.contains("row")) return;
       e.preventDefault();
-      next.focus();
+      next.querySelector(".row__main").focus();
       if (wide.matches) select(next.getAttribute("data-id"));
     };
     document.querySelectorAll("#app [data-clear]").forEach(function (b) {
