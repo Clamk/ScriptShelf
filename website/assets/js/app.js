@@ -219,7 +219,7 @@
       '<a class="btn btn--primary" href="#/script/' + encodeURIComponent(s.id) + '">Open full page</a>' +
       '<a class="btn" href="' + esc(s.path) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>" +
       '<button type="button" class="btn" id="previewCopy">' + ICON.copy + "<span>Copy code</span></button>" +
-      '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener">' + ICON.gh + "<span>View on GitHub</span></a>" +
+      '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="Open this script\'s folder on GitHub (edit or delete it there)">' + ICON.gh + "<span>GitHub</span></a>" +
       "</div>";
   }
 
