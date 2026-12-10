@@ -58,8 +58,9 @@ def warn(msg):
     warnings.append(msg)
 
 
-def safe_rel_path(p, field, sid):
-    """Repo-relative path inside scripts/, existing, no '..' or absolute paths."""
+def safe_rel_path(p, field, sid, missing_ok=False):
+    """Repo-relative path inside scripts/, existing, no '..' or absolute paths.
+    With missing_ok, a file that does not exist returns False (not an error)."""
     if not isinstance(p, str) or not p:
         err(f"{sid}: {field} is empty")
         return None
@@ -71,6 +72,8 @@ def safe_rel_path(p, field, sid):
         return None
     full = ROOT / p
     if not full.is_file():
+        if missing_ok:
+            return False
         err(f"{sid}: {field} not found: {p}")
         return None
     return full
@@ -105,7 +108,7 @@ def validate_catalogue():
     if len(cat_ids) != len(set(cat_ids)):
         err("catalogue: duplicate category id")
 
-    seen_ids, seen_paths, used = set(), set(), set()
+    seen_ids, seen_paths, used, skipped = set(), set(), set(), set()
     for i, s in enumerate(data["scripts"]):
         sid = s.get("id", f"#{i}") if isinstance(s, dict) else f"#{i}"
         if not isinstance(s, dict):
@@ -133,7 +136,12 @@ def validate_catalogue():
             if s.get(field) is not None and not DATE_RE.match(str(s[field])):
                 err(f"{sid}: '{field}' must be YYYY-MM-DD")
 
-        full = safe_rel_path(s.get("path"), "path", sid)
+        full = safe_rel_path(s.get("path"), "path", sid, missing_ok=True)
+        if full is False:
+            warn(f"{sid}: {s['path']} not found (deleted?): left off the site; "
+                 "remove its entry from catalogue/scripts.json when convenient")
+            skipped.add(sid)
+            continue
         if full:
             if s["path"] in seen_paths:
                 err(f"{sid}: path used by another entry: {s['path']}")
@@ -165,6 +173,8 @@ def validate_catalogue():
     for f in SCRIPTS.rglob("*"):
         if f.is_file() and f not in used and f.name != ".gitkeep":
             warn(f"not in the catalogue: {f.relative_to(ROOT).as_posix()}")
+    # what gets published: every entry except those whose script file is gone
+    data["scripts"] = [s for s in data["scripts"] if not (isinstance(s, dict) and s.get("id") in skipped)]
     used_cats = {s.get("category") for s in data["scripts"] if isinstance(s, dict)}
     for c in cat_ids:
         if c not in used_cats:
@@ -190,7 +200,7 @@ def scan_secrets():
                     warn(f"{rel}:{n}: {what}, check before publishing")
 
 
-def build():
+def build(data):
     missing = [p for p in ESSENTIAL_SITE_FILES if not (WEBSITE / p).is_file()]
     for p in missing:
         err(f"missing website/{p}")
@@ -199,7 +209,8 @@ def build():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(WEBSITE, OUT)
-    shutil.copytree(ROOT / "catalogue", OUT / "catalogue")
+    (OUT / "catalogue").mkdir()
+    (OUT / "catalogue" / "scripts.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     shutil.copytree(SCRIPTS, OUT / "scripts")
 
 
@@ -208,7 +219,7 @@ def main():
     data = validate_catalogue()
     scan_secrets()
     if not check_only and not errors:
-        build()
+        build(data)
 
     for w in warnings:
         print(f"warning: {w}")
