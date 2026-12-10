@@ -44,6 +44,13 @@ Script metadata lives in the catalogue, not in the script files, so adding a scr
 **New category:** add `{ "id": "...", "label": "..." }` to `categories` and the folder `scripts/<id>/`.
 A colour can be added in `website/assets/css/app.css` as `--cat-<id>`. Categories without scripts are hidden.
 
+## Remove a script
+
+On the site, click the GitHub icon on the script's row (or **GitHub** in the preview). It opens the script's folder on
+GitHub: **⋯ > Delete directory**, then **Commit changes**. The site updates a minute later; the build leaves out any
+entry whose script file is gone and notes it in its log. Remove the entry from `catalogue/scripts.json` when convenient
+to keep the catalogue tidy. Git history keeps every deleted file, so a script can always be restored.
+
 ## Preview locally
 
 ```
@@ -52,8 +59,9 @@ python -m http.server -d _site 8000
 ```
 
 Then open http://localhost:8000. `python tools/build_site.py --check` only validates.
-The build stops on errors (invalid catalogue, missing file, something that looks like a key or token) and prints
-warnings for things worth a look (undocumented fields, network paths, e-mail addresses).
+The build stops on errors (invalid catalogue, missing supporting file, something that looks like a key or token) and
+prints warnings for things worth a look (undocumented fields, network paths, e-mail addresses, files not in the
+catalogue). A script whose main file is missing is not an error: it is left off the site with a warning.
 
 ## Deployment
 
