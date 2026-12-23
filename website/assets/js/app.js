@@ -132,6 +132,7 @@
   var ICON = {
     copy: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M9 9h10v11H9zM5 15V4h10"/></svg>',
     download: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
+    done: '<svg class="icon-done" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 13l5 5L19 7"/></svg>',
     open: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>',
     trash: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
     gh: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
@@ -258,13 +259,27 @@
       "</div></details>";
   }
 
+  // Shortcuts on a row, as icons: the same actions as the buttons of the preview
+  function rowTools(s) {
+    var link = function (kind, href, icon, text, more) {
+      return '<a class="row__btn row__btn--' + kind + '" href="' + esc(href) + '" ' + more + ' title="' + esc(text) + '" aria-label="' + esc(text + ": " + s.name) + '">' + icon + "</a>";
+    };
+    var tab = 'target="_blank" rel="noopener"';
+    return (isPage(s.path) ? link("open", fileUrl(s.path), ICON.open, "Open in a new tab", tab) : "") +
+      (s.bundle ? link("download", fileUrl(s.bundle), ICON.download, "Download all files (ZIP)", 'download="' + esc(s.path.split("/")[2]) + '.zip"')
+        : link("download", fileUrl(s.path), ICON.download, "Download", 'download="' + esc(fileName(s.path)) + '"')) +
+      '<button type="button" class="row__btn row__btn--copy" title="Copy code" aria-label="' + esc("Copy code: " + s.name) + '">' + ICON.copy + ICON.done +
+      '<span class="visually-hidden" aria-live="polite"></span></button>' +
+      link("github", githubFolderUrl(s), ICON.gh, "View on GitHub", tab) +
+      link("delete", deleteUrl(s), ICON.trash, "Delete on GitHub (asks you to confirm)", tab);
+  }
+
   function rowHtml(s) {
     return '<div class="row" data-id="' + esc(s.id) + '" aria-current="' + (s.id === selectedId) + '">' +
       '<a class="row__main" href="#/script/' + encodeURIComponent(s.id) + '">' +
       '<span class="row__name">' + esc(s.name) + "</span>" +
       '<span class="row__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' + esc(catLabel(s.category)) + "</span></a>" +
-      '<a class="row__gh" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="View on GitHub" aria-label="View ' + esc(s.name) + ' on GitHub">' + ICON.gh + "</a>" +
-      '<a class="row__gh row__del" href="' + esc(deleteUrl(s)) + '" target="_blank" rel="noopener" title="Delete on GitHub (asks you to confirm)" aria-label="Delete ' + esc(s.name) + ' on GitHub">' + ICON.trash + "</a></div>";
+      '<span class="row__tools">' + rowTools(s) + "</span></div>";
   }
 
   function previewHtml(s) {
@@ -317,6 +332,8 @@
     select(selectedId);
 
     rows.onclick = function (e) {
+      var copy = e.target.closest(".row__btn--copy");
+      if (copy) { copyCode(byId[copy.closest(".row").getAttribute("data-id")].path, copy); return; }
       var link = e.target.closest(".row__main");
       var r = link && link.parentNode;
       if (!r || !wide.matches || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
@@ -485,7 +502,8 @@
 
   function copyCode(path, btn) {
     var label = btn.querySelector("span");
-    var reset = function () { setTimeout(function () { label.textContent = "Copy code"; btn.classList.remove("is-done"); }, 1800); };
+    var before = label.textContent === "" ? "" : "Copy code";       // on a row the label is only read aloud
+    var reset = function () { setTimeout(function () { label.textContent = before; btn.classList.remove("is-done", "is-failed"); }, 1800); };
     loadFile(path).then(function (loaded) {
       if (loaded.text === null) throw new Error("not a text file");
       if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(loaded.text);
@@ -505,6 +523,7 @@
         label.textContent = "Selected: press Ctrl+C";
       } else {
         label.textContent = "Copy failed";
+        btn.classList.add("is-failed");
       }
       reset();
     });
