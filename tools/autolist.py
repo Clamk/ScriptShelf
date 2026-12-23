@@ -14,7 +14,7 @@ import html
 import re
 
 # file ending -> (language label, category used when the folder is not a known category).
-# Order matters: in a folder with several files, the first ending found is the main file.
+# Order matters: it helps to choose the main file of a folder (see pick_main).
 KINDS = {
     ".ijm": ("ImageJ macro", "imagej"),
     ".ps1": ("PowerShell", "powershell"),
@@ -149,11 +149,13 @@ def describe(path):
     return name, summary, description
 
 
-def pick_main(files):
-    """The main script of a folder: nearest the top, then by the order of KINDS."""
-    order = list(KINDS)
-    scripts = [f for f in files if is_script(f) and "versions" not in f.parts]
-    return min(scripts, key=lambda f: (len(f.parts), order.index(f.suffix.lower()), f.name.lower()), default=None)
+def pick_main(files, folder):
+    """The main script among the files of a folder, or None. In order: nearest the top,
+    named like the folder, first in KINDS, largest."""
+    order, wanted = list(KINDS), slug(folder.name)
+    scripts = [f for f in files if is_script(f) and f.relative_to(folder).parts[0] != "versions" and not is_empty(f)]
+    return min(scripts, default=None, key=lambda f: (
+        len(f.parts), slug(f.stem) != wanted, order.index(f.suffix.lower()), -f.stat().st_size, f.name.lower()))
 
 
 def side_files(files, folder, rel):
