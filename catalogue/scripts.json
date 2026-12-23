@@ -222,6 +222,96 @@
       "example": false,
       "created": null,
       "added": "2026-11-28"
+    },
+    {
+      "id": "convert-c01-to-tiff",
+      "name": "Convert CX7 .C01 images to TIFF",
+      "category": "imagej",
+      "language": "ImageJ macro",
+      "summary": "Convert a folder of Cellomics CX7 .C01 images to TIFF copies with the same names, skipping files already converted.",
+      "description": "Asks for the folder holding the .C01 files and an empty output folder, then opens each .C01 with Bio-Formats and saves it as a .tif with the same name (B02f00d0.C01 becomes B02f00d0.tif). The original files are never modified and pixel values are kept as acquired (no rescaling). Other files in the folder (.mdb, .log…) are ignored. Files that already have a TIFF copy are skipped, so the macro can be rerun after an interruption. Runs in the background and ends with a count of converted and skipped files.",
+      "tags": [
+        "cx7",
+        "c01",
+        "tiff",
+        "conversion",
+        "batch",
+        "bio-formats"
+      ],
+      "path": "scripts/imagej/convert-c01-to-tiff/Convert_C01_to_TIFF.ijm",
+      "extension": ".ijm",
+      "supporting_files": [],
+      "versions": [],
+      "requirements": [
+        "Fiji (ImageJ) with Bio-Formats, which comes with Fiji"
+      ],
+      "usage": [
+        "In Fiji: Plugins > Macros > Run… and choose Convert_C01_to_TIFF.ijm.",
+        "Choose the folder containing the .C01 files, then an empty folder for the TIFF copies (it must be a different folder).",
+        "Wait for the message giving the number of files converted and skipped. To resume after an interruption, run it again with the same folders."
+      ],
+      "inputs": [
+        "A folder of Cellomics CX7 .C01 images (other files are ignored; subfolders are not searched)"
+      ],
+      "outputs": [
+        "One .tif per .C01 in the output folder, same name with .tif"
+      ],
+      "warnings": [
+        "Only files ending in .C01 (upper case) are converted."
+      ],
+      "tested_on": null,
+      "example": false,
+      "created": null,
+      "added": "2026-12-03"
+    },
+    {
+      "id": "stitch-cx7",
+      "name": "Stitch CX7 tiles into one image per well",
+      "category": "imagej",
+      "language": "ImageJ macro",
+      "summary": "Stitch CellInsight CX7 tiles into one multi-channel image per well, placing each tile at its real stage position.",
+      "description": "Reads a positions file (FieldID, X, Y in microns, exported from the scan's .mdb) and TIFF tiles named <PLATE>_<WELL>f<FIELD>d<CHANNEL>.tif, works out the grid and the pixel size from the field spacing, and places each tile edge to edge (no overlap, no blending). A check dialog shows what was detected (plate, wells, fields, channels, grid, memory needed) with warnings, lets you untick wells and pick a test well. The test well is stitched and shown with tile borders and field numbers so the orientation can be fixed with Flip X / Flip Y before anything is saved. Validate then stitches every ticked well: a calibrated multi-channel TIFF per well, an optional small JPEG preview with the channels side by side, and an entry appended to stitching_log.txt. Pixel values are kept as acquired. The last folders and flip settings are remembered.",
+      "tags": [
+        "cx7",
+        "stitching",
+        "tiles",
+        "wells",
+        "hcs",
+        "positions"
+      ],
+      "path": "scripts/imagej/stitch-cx7/Stitch_CX7_v1.ijm",
+      "extension": ".ijm",
+      "supporting_files": [],
+      "versions": [],
+      "requirements": [
+        "Fiji / ImageJ 1.53d or newer",
+        "Enough memory for one well: the check dialog shows the amount needed (raise it in Edit > Options > Memory & Threads)"
+      ],
+      "usage": [
+        "In Fiji: Plugins > Macros > Run… and choose Stitch_CX7_v1.ijm.",
+        "Step 1: choose the tile folder (TIFF), the positions file and an output folder. Your last choices are remembered.",
+        "Step 2: check what was detected and read the warnings, untick wells to skip, and choose a test well that has tissue.",
+        "Step 3: look at the test well preview. Choose Flip X or Flip Y until tissue is continuous across tile borders, then Validate to stitch all ticked wells.",
+        "Cancel at any step stops the macro; nothing is saved before Validate."
+      ],
+      "inputs": [
+        "TIFF tiles named <PLATE>_<WELL>f<FIELD>d<CHANNEL>.tif, one plate per folder",
+        "Positions file with FieldID, X, Y in microns, one line per field (tab, semicolon, comma or space separated; header line allowed)"
+      ],
+      "outputs": [
+        "<PLATE>_<WELL>_stitched.tif: all channels, grey, calibrated in microns",
+        "<PLATE>_<WELL>_stitched_preview.jpg: small preview, channels side by side (display only)",
+        "stitching_log.txt: one entry added per run"
+      ],
+      "warnings": [
+        "Tiles are placed edge to edge: scans with overlap between fields give a wrong result (the macro warns when the pixel size suggests overlap).",
+        "All wells are assumed to use the same field layout.",
+        "Stitched images in the output folder with the same names are overwritten."
+      ],
+      "tested_on": null,
+      "example": false,
+      "created": "2026-12-03",
+      "added": "2026-12-03"
     }
   ]
 }
