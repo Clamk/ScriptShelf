@@ -33,6 +33,7 @@ KINDS = {
     ".cmd": ("Batch file", "powershell"),
 }
 NOTES = {".md", ".txt"}         # shown next to a script, never as a script
+CLUTTER = {"thumbs.db", "desktop.ini"}      # made by Windows
 SUMMARY_MAX = 170
 
 
@@ -163,7 +164,7 @@ def side_files(files, folder, rel):
     support, versions = [], []
     for f in sorted(files, key=lambda f: rel(f).lower()):
         inside = f.relative_to(folder).parts
-        if not is_script(f) and f.suffix.lower() not in NOTES:
+        if f.name.lower() in CLUTTER:
             continue
         if len(inside) > 2 and inside[0] == "versions":
             label = inside[1]

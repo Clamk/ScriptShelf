@@ -198,6 +198,8 @@ main { flex: 1; padding-block: 28px 64px; outline: none; }
   border-radius: var(--radius-sm); color: var(--faint);
 }
 .row__gh:hover { color: var(--text); background: var(--surface-2); }
+.row__gh + .row__del { margin-left: -8px; }
+.row__del:hover { color: var(--danger); }
 .row:last-child { border-bottom: 0; }
 .row:hover { background: var(--surface); }
 .row[aria-current="true"] { background: var(--surface); border-left-color: var(--accent); }
@@ -244,6 +246,9 @@ main { flex: 1; padding-block: 28px 64px; outline: none; }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn--primary:hover { filter: brightness(1.08); border-color: var(--accent); }
 .btn.is-done { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line-2); }
+.btn--danger { color: var(--danger); background: none; }
+.btn--danger:hover { border-color: var(--danger); }
+.btn:disabled { opacity: .5; cursor: default; }
 .btn svg { flex: none; }
 
 /* ---------- script view ---------- */

@@ -77,6 +77,14 @@
     var parts = s.path.split("/");
     return parts.length > 3 ? githubUrl(parts.slice(0, 3).join("/"), "tree") : githubUrl(s.path);
   }
+  // GitHub's own delete page (it asks to sign in and to confirm). Same rule as above for loose files.
+  function deleteUrl(s) {
+    var parts = s.path.split("/");
+    return parts.length > 3 ? githubUrl(parts.slice(0, 3).join("/"), "tree/delete") : githubUrl(s.path, "delete");
+  }
+  function deleteHtml(s) {
+    return '<a class="btn btn--danger" href="' + esc(deleteUrl(s)) + '" target="_blank" rel="noopener" title="Opens GitHub, which asks you to confirm">' + ICON.trash + "<span>Delete</span></a>";
+  }
   function fileUrl(path) { return path.split("/").map(encodeURIComponent).join("/"); }
   // Script made of several files: one ZIP keeps them in the right folders (written by the build)
   function bundleHtml(s) {
@@ -102,12 +110,16 @@
     try { return new TextDecoder("utf-8", { fatal: true }).decode(buffer); }
     catch (e) { return new TextDecoder("windows-1252").decode(buffer); }
   }
-  function loadFile(path) {         // -> Promise<{ text, bytes }>
+  function isText(buffer) {         // an Excel add-in, an image... contains zero bytes; text does not
+    var b = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 8000));
+    return (b[0] === 0xFF && b[1] === 0xFE) || (b[0] === 0xFE && b[1] === 0xFF) || b.indexOf(0) < 0;
+  }
+  function loadFile(path) {         // -> Promise<{ text, bytes }>; text is null when the file is not text
     if (!fileCache[path]) {
       fileCache[path] = fetch(fileUrl(path), { cache: "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.arrayBuffer();
-      }).then(function (buffer) { return { text: decode(buffer), bytes: buffer.byteLength }; });
+      }).then(function (buffer) { return { text: isText(buffer) ? decode(buffer) : null, bytes: buffer.byteLength }; });
       fileCache[path].catch(function () { delete fileCache[path]; });
     }
     return fileCache[path];
@@ -115,6 +127,7 @@
   var ICON = {
     copy: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M9 9h10v11H9zM5 15V4h10"/></svg>',
     download: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
     gh: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
   };
 
@@ -244,7 +257,8 @@
       '<a class="row__main" href="#/script/' + encodeURIComponent(s.id) + '">' +
       '<span class="row__name">' + esc(s.name) + "</span>" +
       '<span class="row__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' + esc(catLabel(s.category)) + "</span></a>" +
-      '<a class="row__gh" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="View on GitHub" aria-label="View ' + esc(s.name) + ' on GitHub">' + ICON.gh + "</a></div>";
+      '<a class="row__gh" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="View on GitHub" aria-label="View ' + esc(s.name) + ' on GitHub">' + ICON.gh + "</a>" +
+      '<a class="row__gh row__del" href="' + esc(deleteUrl(s)) + '" target="_blank" rel="noopener" title="Delete on GitHub (asks you to confirm)" aria-label="Delete ' + esc(s.name) + ' on GitHub">' + ICON.trash + "</a></div>";
   }
 
   function previewHtml(s) {
@@ -261,7 +275,7 @@
       '<a class="btn btn--primary" href="#/script/' + encodeURIComponent(s.id) + '">Open full page</a>' +
       (s.bundle ? bundleHtml(s) : '<a class="btn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>") +
       '<button type="button" class="btn" id="previewCopy">' + ICON.copy + "<span>Copy code</span></button>" +
-      '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="Open this script on GitHub (edit or delete it there)">' + ICON.gh + "<span>GitHub</span></a>" +
+      '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="Open this script on GitHub">' + ICON.gh + "<span>GitHub</span></a>" + deleteHtml(s) +
       "</div>";
   }
 
@@ -385,7 +399,7 @@
       '<button type="button" class="btn btn--primary" id="copyBtn">' + ICON.copy + "<span>Copy code</span></button>" +
       (s.bundle ? bundleHtml(s) : "") +
       '<a class="btn" id="dlBtn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + '<span id="dlLabel">Download ' + esc(file) + "</span></a>" +
-      '<a class="btn" id="ghBtn" href="' + esc(githubUrl(s.path)) + '" target="_blank" rel="noopener">' + ICON.gh + "<span>View on GitHub</span></a>" +
+      '<a class="btn" id="ghBtn" href="' + esc(githubUrl(s.path)) + '" target="_blank" rel="noopener">' + ICON.gh + "<span>View on GitHub</span></a>" + deleteHtml(s) +
       "</div></header>" +
       '<div class="detail-body"><div>' +
       '<section class="panel"><h2>Description</h2>' +
@@ -426,11 +440,18 @@
       loadFile(f.path).then(function (loaded) {
         if (!document.getElementById("codeScroll") || parseHash().id !== s.id || current !== f) return;
         var text = loaded.text, bytes = loaded.bytes;
+        var size = bytes < 1024 ? bytes + " B" : (bytes / 1024).toFixed(1) + " KB";
+        copyBtn.disabled = text === null;
+        if (text === null) {
+          document.getElementById("codeInfo").textContent = size;
+          document.getElementById("codeScroll").innerHTML = '<div class="code__msg">This file is not text, so it cannot be shown here. Use <b>Download ' + esc(name) + "</b> above.</div>";
+          return;
+        }
         var lines = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
         var nums = [];
         for (var i = 1; i <= Math.max(lines, 1); i++) nums.push(i);
         var lang = window.ShelfHighlight ? window.ShelfHighlight.highlight(text, ext) : esc(text);
-        document.getElementById("codeInfo").textContent = plural(lines, "line") + " · " + (bytes < 1024 ? bytes + " B" : (bytes / 1024).toFixed(1) + " KB");
+        document.getElementById("codeInfo").textContent = plural(lines, "line") + " · " + size;
         document.getElementById("codeScroll").innerHTML =
           '<div class="code__grid"><pre class="code__gutter" aria-hidden="true">' + nums.join("\n") + "</pre>" +
           '<pre class="code__src" tabindex="0"><code id="codeText">' + lang + "</code></pre></div>";
@@ -456,6 +477,7 @@
     var label = btn.querySelector("span");
     var reset = function () { setTimeout(function () { label.textContent = "Copy code"; btn.classList.remove("is-done"); }, 1800); };
     loadFile(path).then(function (loaded) {
+      if (loaded.text === null) throw new Error("not a text file");
       if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(loaded.text);
       throw new Error("clipboard unavailable");
     }).then(function () {

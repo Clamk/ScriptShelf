@@ -87,6 +87,12 @@ class DescribedScripts(Shelf):
             self.assertEqual(sorted(z.namelist()), ["stitch/Stitch.ijm", "stitch/helper.ijm", "stitch/sub/part.ijm"])
             self.assertEqual(z.read("stitch/helper.ijm"), b"// Helper.")
 
+    def test_companion_that_is_not_text_is_kept(self):
+        self.put("scripts/imagej/stitch/Tool.xlam", b"PK\x00binary")
+        self.put("scripts/imagej/stitch/Thumbs.db", b"\x00")
+        s = self.build()["stitch"]
+        self.assertEqual([f["path"].split("/")[-1] for f in s["supporting_files"]], ["helper.ijm", "Tool.xlam"])
+
     def test_needed_file_missing_hides_only_that_script(self):
         self.put("scripts/python/other.py", "# Something else entirely.")
         self.remove("scripts/imagej/stitch/helper.ijm")
@@ -237,6 +243,29 @@ class Privacy(Shelf):
 
     def test_drafts_are_checked_too(self):
         self.put("drafts/k.py", f"k = '{FAKE_KEY}'")
+        self.build(ok=False)
+
+    def archive(self, path, **files):
+        f = self.root / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(f, "w") as z:
+            for name, text in files.items():
+                z.writestr(name.replace("__", "/"), text)
+
+    def test_inside_zip_and_office_files(self):
+        self.archive("scripts/imagej/tool.zip", config='FOLDER = "\\\\server01\\images"')
+        self.archive("scripts/imagej/stitch/Tool.xlam", xl__workbook='<x15ac:absPath url="N:\\Staff\\"/>',
+                     docProps__core="<dc:creator>Jane Doe</dc:creator>")
+        self.put("scripts/imagej/stitch/broken.zip", b"PK\x05\x06" + b"\x00" * 18 + b"x")
+        self.build()
+        for text in ("tool.zip, inside it config: network (UNC) path", "xl/workbook: the folder it was saved in",
+                     "docProps/core: the name of its author", "Unpack it and upload the folder instead"):
+            self.assertIn(text, self.report)
+        for private in ("server01", "Staff", "Jane"):
+            self.assertNotIn(private, self.report)
+
+    def test_key_inside_a_zip_stops_the_update(self):
+        self.archive("drafts/wip.zip", a__k=f"k = '{FAKE_KEY}'")
         self.build(ok=False)
 
     def test_network_path_and_email_are_reported(self):
