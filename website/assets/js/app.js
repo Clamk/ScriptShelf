@@ -86,6 +86,11 @@
     return '<a class="btn btn--danger" href="' + esc(deleteUrl(s)) + '" target="_blank" rel="noopener" title="Opens GitHub, which asks you to confirm">' + ICON.trash + "<span>Delete</span></a>";
   }
   function fileUrl(path) { return path.split("/").map(encodeURIComponent).join("/"); }
+  // HTML tools run in the browser: the site serves them as normal pages, so they open without a download
+  function isPage(path) { return /\.html?$/i.test(path); }
+  function openHtml(path) {
+    return '<a class="btn btn--primary" id="openBtn" href="' + esc(fileUrl(path)) + '" target="_blank" rel="noopener" title="Opens the tool in a new tab">' + ICON.open + "<span>Open</span></a>";
+  }
   // Script made of several files: one ZIP keeps them in the right folders (written by the build)
   function bundleHtml(s) {
     return '<a class="btn" href="' + esc(fileUrl(s.bundle)) + '" download="' + esc(s.path.split("/")[2]) + '.zip">' + ICON.download + "<span>Download all (ZIP)</span></a>";
@@ -127,6 +132,7 @@
   var ICON = {
     copy: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M9 9h10v11H9zM5 15V4h10"/></svg>',
     download: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
+    open: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>',
     trash: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
     gh: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
   };
@@ -272,7 +278,8 @@
       }).join("") + "</div>" : "") +
       '<div class="preview__file">' + esc(file) + "</div>" +
       '<div class="actions">' +
-      '<a class="btn btn--primary" href="#/script/' + encodeURIComponent(s.id) + '">Open full page</a>' +
+      (isPage(s.path) ? openHtml(s.path) + '<a class="btn" href="#/script/' + encodeURIComponent(s.id) + '">Details</a>'
+        : '<a class="btn btn--primary" href="#/script/' + encodeURIComponent(s.id) + '">Open full page</a>') +
       (s.bundle ? bundleHtml(s) : '<a class="btn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>") +
       '<button type="button" class="btn" id="previewCopy">' + ICON.copy + "<span>Copy code</span></button>" +
       '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="Open this script on GitHub">' + ICON.gh + "<span>GitHub</span></a>" + deleteHtml(s) +
@@ -396,7 +403,8 @@
       "<h1>" + esc(s.name) + "</h1>" +
       '<p class="lede">' + esc(s.summary) + "</p>" +
       '<div class="actions">' +
-      '<button type="button" class="btn btn--primary" id="copyBtn">' + ICON.copy + "<span>Copy code</span></button>" +
+      (isPage(s.path) ? openHtml(s.path) : "") +
+      '<button type="button" class="btn' + (isPage(s.path) ? "" : " btn--primary") + '" id="copyBtn">' + ICON.copy + "<span>Copy code</span></button>" +
       (s.bundle ? bundleHtml(s) : "") +
       '<a class="btn" id="dlBtn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + '<span id="dlLabel">Download ' + esc(file) + "</span></a>" +
       '<a class="btn" id="ghBtn" href="' + esc(githubUrl(s.path)) + '" target="_blank" rel="noopener">' + ICON.gh + "<span>View on GitHub</span></a>" + deleteHtml(s) +
@@ -430,6 +438,8 @@
       var ext = (name.match(/\.[^.]+$/) || [""])[0];
       document.getElementById("codeFile").textContent = name;
       document.getElementById("dlBtn").setAttribute("href", fileUrl(f.path));
+      var openBtn = document.getElementById("openBtn");
+      if (openBtn) { openBtn.hidden = !isPage(f.path); openBtn.setAttribute("href", fileUrl(f.path)); }
       document.getElementById("dlBtn").setAttribute("download", name);
       document.getElementById("dlLabel").textContent = "Download " + name;
       document.getElementById("ghBtn").setAttribute("href", githubUrl(f.path));

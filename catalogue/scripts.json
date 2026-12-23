@@ -125,7 +125,7 @@
         "Internet connection when the page opens (pdf.js 3.11.174 and pdf-lib 1.17.1 are loaded from cdnjs)"
       ],
       "usage": [
-        "Download pdf-extractor.html and double-click it to open it in the browser.",
+        "Press Open. To keep a copy, download pdf-extractor.html and double-click it.",
         "Choose a PDF.",
         "Click thumbnails or type a page range (e.g. 1-3, 7, 10-12); Select all and Clear are also available.",
         "Press Save selected pages as separate PDFs; allow multiple downloads if the browser asks."
@@ -167,7 +167,7 @@
         "Internet connection only for the IBM Plex fonts from Google Fonts; without it the page works with system fonts"
       ],
       "usage": [
-        "Download Haralick_Texture_Visual_Guide.html and double-click it to open it in the browser.",
+        "Press Open. To keep a copy, download Haralick_Texture_Visual_Guide.html and double-click it.",
         "In the Texture lab, pick a pattern and change the scale, gray levels and direction; the image, matrix and feature strips update.",
         "Use the Things to try buttons for guided comparisons, or click a row of the Feature fingerprints table to load that pattern."
       ],
@@ -207,7 +207,7 @@
         "Internet connection only for the Public Sans and JetBrains Mono fonts from Google Fonts; without it the page works with system fonts"
       ],
       "usage": [
-        "Download Excel_EN-FR_Functions.html and double-click it to open it in the browser.",
+        "Press Open. To keep a copy, download Excel_EN-FR_Functions.html and double-click it.",
         "Type part of a function name in either language (e.g. RECHERCHEV or vlookup), or a word from the description.",
         "Click a name to copy it, then paste it into Excel. Press / to jump to the search box and Esc to clear it."
       ],
