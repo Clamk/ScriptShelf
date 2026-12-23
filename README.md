@@ -16,7 +16,10 @@ catalogue/scripts.json            descriptions of the scripts
 website/                          the static site (HTML, CSS, vanilla JavaScript, no dependencies)
 tools/build_site.py               checks everything and assembles the site in _site/
 tools/autolist.py                 lists scripts that have no catalogue entry, from their header comment
-.github/workflows/deploy.yml      validate, build and deploy to GitHub Pages on every push to main
+tools/test_build.py               tests for both
+docs/review-reports/              project reviews: what was found, fixed, or left open
+.github/workflows/deploy.yml      build and deploy to GitHub Pages on every push to main
+.github/workflows/check.yml       test and build on every pull request
 ```
 
 Script metadata lives in the catalogue, not in the script files, so adding a script to the shelf never changes the script itself.
@@ -30,13 +33,18 @@ Script metadata lives in the catalogue, not in the script files, so adding a scr
 | File added, no catalogue entry | listed from the file itself: name from the file name, category from the folder, description from the comment at the top. Badge "No details yet" |
 | Script folder deleted | gone |
 | Main file replaced by one with another name, in the same folder | the new file, with the existing description |
+| Script deleted, then the same file uploaded elsewhere | the new file, with the existing description |
 | Extra file added in a script's folder | shown as an extra tab |
 | A supporting file named in the catalogue is missing | **script left off** |
 | File is empty, or has no known ending (`.ijm`, `.ps1`, `.py`, `.bas`, `.html`...) | **left off** |
+| Mistake in a catalogue entry | the entry is ignored and the script listed from its file |
 | File in `drafts/` | never shown |
 
-Incomplete scripts are left off one by one; the rest of the site still updates. The reasons are listed on the page of
-the latest run in the [Actions tab](https://github.com/Clamk/ScriptShelf/actions).
+Incomplete scripts are left off one by one; the rest of the site still updates. The page of the latest run in the
+[Actions tab](https://github.com/Clamk/ScriptShelf/actions) lists what was left off and why, possible duplicates,
+catalogue mistakes, and lines that may not be meant for the public (network paths, e-mail addresses, passwords).
+
+A folder with several files is one script. Its main file is the one named like the folder, otherwise the largest.
 
 **Drafts are hidden from the site, not secret:** this repository is public, so anyone can open `drafts/` on GitHub.
 
@@ -88,9 +96,11 @@ python -m http.server -d _site 8000
 ```
 
 Then open http://localhost:8000. `python tools/build_site.py --check` only validates.
-The build stops on errors (invalid catalogue, something that looks like a key or token): the site then keeps its
-previous version. It prints warnings for things worth a look (undocumented fields, network paths, e-mail addresses,
-scripts left off).
+Only three things stop the build, and the site then keeps its previous version: a catalogue that is not valid JSON, a
+missing website file, and a script or draft holding what looks like an access key (cancel that key: it is already public).
+
+`python tools/test_build.py` tests all these rules on small made-up shelves. GitHub runs it on every pull request
+(`.github/workflows/check.yml`).
 
 ## Deployment
 

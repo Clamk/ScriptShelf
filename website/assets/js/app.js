@@ -15,7 +15,7 @@
   var scripts = [];           // catalogue entries + derived fields
   var byId = Object.create(null);
   var catById = Object.create(null);
-  var fileCache = Object.create(null);  // path -> Promise<string>
+  var fileCache = Object.create(null);  // path -> Promise<{ text, bytes }>
   var filters = { q: "", cat: "" };
   var lastHomeHash = "#/";
   var homeScroll = 0;
@@ -89,12 +89,21 @@
     return isNaN(d) ? iso : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
   }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
-  function loadFile(path) {
+  // Scripts are stored as written, so not all are UTF-8: Excel exports VBA modules as Windows-1252,
+  // some PowerShell tools save UTF-16. Reading those as UTF-8 would garble the accents.
+  function decode(buffer) {
+    var b = new Uint8Array(buffer);
+    if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder("utf-16le").decode(buffer);
+    if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder("utf-16be").decode(buffer);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buffer); }
+    catch (e) { return new TextDecoder("windows-1252").decode(buffer); }
+  }
+  function loadFile(path) {         // -> Promise<{ text, bytes }>
     if (!fileCache[path]) {
       fileCache[path] = fetch(fileUrl(path), { cache: "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.text();
-      });
+        return r.arrayBuffer();
+      }).then(function (buffer) { return { text: decode(buffer), bytes: buffer.byteLength }; });
       fileCache[path].catch(function () { delete fileCache[path]; });
     }
     return fileCache[path];
@@ -112,7 +121,11 @@
     var path = qi >= 0 ? h.slice(0, qi) : h;
     var params = new URLSearchParams(qi >= 0 ? h.slice(qi + 1) : "");
     var m = path.match(/^\/script\/([^/?#]+)\/?$/);
-    if (m) return { view: "script", id: decodeURIComponent(m[1]) };
+    if (m) {
+      var id = m[1];
+      try { id = decodeURIComponent(id); } catch (e) { /* mistyped link: shown as "not found" */ }
+      return { view: "script", id: id };
+    }
     return {
       view: "home",
       q: params.get("q") || "",
@@ -231,10 +244,9 @@
   }
 
   function previewHtml(s) {
-    var badge = badgeHtml(s);
     var file = fileName(s.path);
     return '<div class="preview__meta"><span class="card__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' +
-      esc(catLabel(s.category)) + (s.language && s.language !== catLabel(s.category) ? " · " + esc(s.language) : "") + "</span>" + badge + "</div>" +
+      esc(catLabel(s.category)) + (s.language && s.language !== catLabel(s.category) ? " · " + esc(s.language) : "") + "</span>" + badgeHtml(s) + "</div>" +
       "<h2>" + esc(s.name) + "</h2>" +
       "<p>" + esc(s.summary) + "</p>" +
       (s.tags.length ? '<div class="preview__tags">' + s.tags.map(function (t) {
@@ -337,7 +349,6 @@
             '<span class="file-tab__label">' + esc(f.kind === "version" ? "version · " + f.label : f.label) + "</span></button>";
         }).join("") + "</div>"
       : "";
-    var badge = badgeHtml(s);
     var facts = [
       ["Language", esc(s.language)],
       ["File", "<code>" + esc(file) + "</code>"],
@@ -361,7 +372,7 @@
       '<a class="back" href="' + esc(lastHomeHash) + '">← All scripts</a>' +
       '<header class="detail-head">' +
       '<div class="detail-head__meta"><span class="card__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' +
-      '<a href="#/?c=' + encodeURIComponent(s.category) + '" style="text-decoration:none">' + esc(catLabel(s.category)) + "</a></span>" + badge +
+      '<a href="#/?c=' + encodeURIComponent(s.category) + '" style="text-decoration:none">' + esc(catLabel(s.category)) + "</a></span>" + badgeHtml(s) +
       (s.tags.length ? s.tags.map(function (t) { return '<a class="tag" style="text-decoration:none" href="#/?q=' + encodeURIComponent(t) + '">' + esc(t) + "</a>"; }).join("") : "") +
       "</div>" +
       "<h1>" + esc(s.name) + "</h1>" +
@@ -372,7 +383,8 @@
       '<a class="btn" id="ghBtn" href="' + esc(githubUrl(s.path)) + '" target="_blank" rel="noopener">' + ICON.gh + "<span>View on GitHub</span></a>" +
       "</div></header>" +
       '<div class="detail-body"><div>' +
-      '<section class="panel"><h2>Description</h2><p>' + esc(s.description) + "</p></section>" +
+      '<section class="panel"><h2>Description</h2>' +
+      (s.description ? "<p>" + esc(s.description) + "</p>" : '<p class="none">Not documented yet.</p>') + "</section>" +
       listPanel("Usage", s.usage, true) +
       listPanel("Inputs", s.inputs) +
       listPanel("Outputs", s.outputs) +
@@ -406,10 +418,10 @@
       note.hidden = f.kind !== "version";
       note.textContent = f.kind === "version" ? "Version: " + f.label + (f.date ? " (" + fmtDate(f.date) + ")" : "") + (f.note ? ". " + f.note : "") : "";
       document.getElementById("codeInfo").textContent = "loading…";
-      loadFile(f.path).then(function (text) {
+      loadFile(f.path).then(function (loaded) {
         if (!document.getElementById("codeScroll") || parseHash().id !== s.id || current !== f) return;
+        var text = loaded.text, bytes = loaded.bytes;
         var lines = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
-        var bytes = new TextEncoder().encode(text).length;
         var nums = [];
         for (var i = 1; i <= Math.max(lines, 1); i++) nums.push(i);
         var lang = window.ShelfHighlight ? window.ShelfHighlight.highlight(text, ext) : esc(text);
@@ -438,8 +450,8 @@
   function copyCode(path, btn) {
     var label = btn.querySelector("span");
     var reset = function () { setTimeout(function () { label.textContent = "Copy code"; btn.classList.remove("is-done"); }, 1800); };
-    loadFile(path).then(function (text) {
-      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    loadFile(path).then(function (loaded) {
+      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(loaded.text);
       throw new Error("clipboard unavailable");
     }).then(function () {
       label.textContent = "Copied";
@@ -493,14 +505,21 @@
     if (e.key === "Escape" && qBox.value) { qBox.value = ""; qBox.dispatchEvent(new Event("input")); }
   });
 
+  // "Skip to content": move the focus only. Following "#app" would change the address and leave the script page.
+  document.querySelector(".skip").addEventListener("click", function (e) { e.preventDefault(); app.focus(); });
+
   document.addEventListener("keydown", function (e) {
     var t = e.target;
-    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !t.isContentEditable) {
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !t.isContentEditable) {
       var q = document.getElementById("q");
       if (q) { e.preventDefault(); q.focus(); q.select(); }
     }
   });
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", function () {
+    route();
+    // a script page replaced the list: start keyboard and screen reader users at its top
+    if (parseHash().view === "script") app.focus({ preventScroll: true });
+  });
 
   if (location.protocol === "file:") {
     showError("Open this site through a web server",

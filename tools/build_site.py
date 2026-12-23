@@ -11,8 +11,11 @@ The files in scripts/ decide what is shown; catalogue/scripts.json adds descript
   - a script without an entry is listed from its own header comment (see autolist.py)
   - an incomplete script (file missing, empty, or without a known ending) is left off,
     with the reason; the rest of the shelf is still updated
+  - a catalogue entry with a mistake is ignored, and its script listed from the file
 
-Errors stop the build. Warnings are printed but do not stop it.
+Only three things stop the update: a catalogue that is not valid JSON, a missing website
+file, and a script holding what looks like an access key. On GitHub, everything worth
+knowing is also written on the page of the run (write_summary).
 Standard library only, so it runs anywhere Python 3.8+ is installed.
 """
 import json
@@ -28,16 +31,12 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOGUE = ROOT / "catalogue" / "scripts.json"
 WEBSITE = ROOT / "website"
 SCRIPTS = ROOT / "scripts"
+DRAFTS = ROOT / "drafts"
 OUT = ROOT / "_site"
 
 ESSENTIAL_SITE_FILES = ["index.html", "assets/css/app.css", "assets/js/app.js", "assets/js/highlight.js"]
-REQUIRED_FIELDS = {
-    "id": str, "name": str, "category": str, "language": str, "summary": str,
-    "description": str, "tags": list, "path": str, "extension": str,
-    "supporting_files": list, "requirements": list, "usage": list, "inputs": list,
-    "outputs": list, "warnings": list, "example": bool, "added": str,
-}
-OPTIONAL_NULLABLE = {"tested_on": str, "created": str}
+TEXT_FIELDS = ("summary", "description")
+LIST_FIELDS = ("tags", "requirements", "usage", "inputs", "outputs", "warnings")
 ID_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -57,6 +56,9 @@ TEXT_LIMIT = 5_000_000   # skip the secret scan on very large files
 
 errors, warnings = [], []
 left_off = []            # (what, why): incomplete scripts and files not shown on the site
+to_fix = []              # mistakes in catalogue/scripts.json
+privacy = []             # things that should perhaps not be public
+doubles = []             # scripts that look like a second copy of another one
 
 
 def err(msg):
@@ -86,167 +88,198 @@ def files_in(folder):
     return [f for f in sorted(folder.rglob("*")) if f.is_file() and not f.name.startswith(".")]
 
 
-def safe_rel_path(p, field, sid, missing_ok=False):
-    """Repo-relative path inside scripts/, existing, no '..' or absolute paths.
-    With missing_ok, a file that does not exist returns False (not an error)."""
+def fix_entry(sid, why):
+    to_fix.append((sid, why))
+    warn(f"catalogue entry '{sid}': {why}")
+
+
+def bad_path(p):
+    """Why p is not an acceptable path inside scripts/, or None."""
     if not isinstance(p, str) or not p:
-        err(f"{sid}: {field} is empty")
-        return None
-    if p.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", p) or ".." in Path(p).parts or "\\" in p:
-        err(f"{sid}: {field} must be a relative path with '/' separators: {p}")
-        return None
-    if not p.startswith("scripts/"):
-        err(f"{sid}: {field} must be inside scripts/: {p}")
-        return None
-    full = ROOT / p
-    if not full.is_file():
-        if missing_ok:
-            return False
-        err(f"{sid}: {field} not found: {p}")
-        return None
-    return full
+        return "a path is empty"
+    if p.startswith("/") or "\\" in p or ".." in Path(p).parts or not p.startswith("scripts/"):
+        return f"'{p}' should look like scripts/<category>/<file>"
+    return None
 
 
-def validate_catalogue():
+def load_catalogue():
     try:
         data = json.loads(CATALOGUE.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        err(f"missing {CATALOGUE.relative_to(ROOT)}")
+        err(f"missing {rel(CATALOGUE)}")
         return None
     except json.JSONDecodeError as e:
-        err(f"catalogue is not valid JSON: {e}")
+        err(f"{rel(CATALOGUE)} is not valid JSON, near line {e.lineno}: {e.msg}")
         return None
-
-    for key in ("title", "repository", "categories", "scripts"):
-        if key not in data:
-            err(f"catalogue: missing top-level '{key}'")
+    for key, typ in (("title", str), ("repository", dict), ("categories", list), ("scripts", list)):
+        if not isinstance(data.get(key) if isinstance(data, dict) else None, typ):
+            err(f"catalogue: '{key}' is missing or is not a {typ.__name__}")
     if errors:
         return None
-    repo = data["repository"]
     for key in ("owner", "name", "branch"):
-        if not isinstance(repo.get(key), str) or not repo.get(key):
-            err(f"catalogue: repository.{key} missing")
+        if not isinstance(data["repository"].get(key), str) or not data["repository"].get(key):
+            err(f"catalogue: repository.{key} is missing")
+    ids = [c.get("id") if isinstance(c, dict) and c.get("label") else None for c in data["categories"]]
+    if not all(isinstance(c, str) and ID_RE.match(c) for c in ids) or len(ids) != len(set(ids)):
+        err("catalogue: every category needs its own 'id' (lowercase-with-dashes) and a 'label'")
+    return data
 
-    cat_ids = []
-    for c in data["categories"]:
-        if not isinstance(c, dict) or not ID_RE.match(str(c.get("id", ""))) or not c.get("label"):
-            err(f"catalogue: bad category entry {c!r}")
-            continue
-        cat_ids.append(c["id"])
-    if len(cat_ids) != len(set(cat_ids)):
-        err("catalogue: duplicate category id")
 
-    seen_ids, seen_paths, used = set(), set(), set()
-    closed = set()       # folders already dealt with: their other files are not listed separately
-    published = []
-    for i, s in enumerate(data["scripts"]):
-        sid = s.get("id", f"#{i}") if isinstance(s, dict) else f"#{i}"
-        if not isinstance(s, dict):
-            err(f"script {sid}: not an object")
-            continue
-        for field, typ in REQUIRED_FIELDS.items():
-            if field not in s:
-                err(f"{sid}: missing field '{field}'")
-            elif not isinstance(s[field], typ):
-                err(f"{sid}: '{field}' should be {typ.__name__}")
-        for field, typ in OPTIONAL_NULLABLE.items():
-            if s.get(field) is not None and not isinstance(s[field], typ):
-                err(f"{sid}: '{field}' should be {typ.__name__} or null")
-        for field in ("tags", "requirements", "usage", "inputs", "outputs", "warnings"):
-            if isinstance(s.get(field), list) and not all(isinstance(x, str) and x.strip() for x in s[field]):
-                err(f"{sid}: '{field}' must contain non-empty strings only")
-        if not ID_RE.match(str(s.get("id", ""))):
-            err(f"{sid}: id must be lowercase-with-dashes")
-        if sid in seen_ids:
-            err(f"{sid}: duplicate id")
-        seen_ids.add(sid)
-        if s.get("category") not in cat_ids:
-            err(f"{sid}: unknown category '{s.get('category')}'")
-        for field in ("added", "created"):
-            if s.get(field) is not None and not DATE_RE.match(str(s[field])):
-                err(f"{sid}: '{field}' must be YYYY-MM-DD")
+def entry_problem(s, cat_ids, seen_ids, used):
+    """Why an entry cannot be used at all, or None."""
+    if not isinstance(s, dict):
+        return "is not an { ... } entry"
+    if not isinstance(s.get("id"), str) or not ID_RE.match(s["id"]):
+        return "'id' is missing or is not lowercase-with-dashes"
+    if s["id"] in seen_ids:
+        return "the same 'id' is used twice"
+    if not isinstance(s.get("name"), str) or not s["name"].strip():
+        return "'name' is missing"
+    if s.get("category") not in cat_ids:
+        return f"unknown category '{s.get('category')}'"
+    if bad_path(s.get("path")):
+        return bad_path(s.get("path"))
+    if ROOT / s["path"] in used:
+        return f"{s['path']} already belongs to another entry"
+    return None
 
-        if not isinstance(s.get("path"), str) or not all(isinstance(s.get(k, []), list) for k in ("supporting_files", "versions")):
-            err(f"{sid}: bad 'path', 'supporting_files' or 'versions'")
-            continue
-        folder = own_folder(s["path"])
-        full = safe_rel_path(s["path"], "path", sid, missing_ok=True)
-        if full is None:
-            continue
-        declared = {sf.get("path") for k in ("supporting_files", "versions") for sf in s.get(k, []) if isinstance(sf, dict)}
-        if full is False:
-            # the main file was renamed or replaced: keep the description if the new file is obvious
-            new = [f for f in files_in(folder) if autolist.is_script(f) and f.parent == folder and rel(f) not in declared] \
-                if folder and folder.is_dir() else []
-            if len(new) == 1:
-                full = new[0]
-                warn(f"{sid}: {s['path']} is gone, using {rel(full)} instead; update 'path' in the catalogue when convenient")
-                s["path"], s["extension"] = rel(full), full.suffix
-            else:
-                if new:
-                    warn(f"{sid}: {s['path']} is gone and its folder holds several new files; listed from the files instead")
-                else:
-                    leave_off(s.get("name", sid), f"its file {s['path']} is missing (deleted or renamed)")
-                    if folder:
-                        closed.add(folder)
+
+def tidy_fields(s):
+    """Give every optional field a usable value; report the ones that had to be corrected."""
+    sid = s["id"]
+    for field in LIST_FIELDS:
+        value = s.setdefault(field, [])
+        good = [x for x in value if isinstance(x, str) and x.strip()] if isinstance(value, list) else []
+        if good != value:
+            fix_entry(sid, f"'{field}' should be a list of texts")
+            s[field] = good
+    for field in TEXT_FIELDS:
+        if not isinstance(s.setdefault(field, ""), str):
+            fix_entry(sid, f"'{field}' should be a text")
+            s[field] = ""
+    for field in ("added", "created", "tested_on"):
+        value = s.setdefault(field, None)
+        if value is not None and not (isinstance(value, str) and (field == "tested_on" or DATE_RE.match(value))):
+            fix_entry(sid, f"'{field}' should be " + ("a text" if field == "tested_on" else "a date like 2026-12-31"))
+            s[field] = None
+    s["example"] = s.get("example") is True
+    for field in ("supporting_files", "versions"):
+        kept = []
+        for sf in s[field] if isinstance(s.setdefault(field, []), list) else [None]:
+            why = "needs a path and a label" if not isinstance(sf, dict) or not sf.get("label") else bad_path(sf.get("path"))
+            if why:
+                fix_entry(sid, f"an item of '{field}': {why}")
                 continue
-        if folder:
-            closed.add(folder)
-        if s["path"] in seen_paths:
-            err(f"{sid}: path used by another entry: {s['path']}")
-        seen_paths.add(s["path"])
-        used.add(full)
-        if s.get("extension") and not s["path"].lower().endswith(s["extension"].lower()):
-            err(f"{sid}: extension '{s['extension']}' does not match {s['path']}")
+            if sf.get("date") is not None and not DATE_RE.match(str(sf["date"])):
+                fix_entry(sid, f"{sf['path']}: 'date' should look like 2026-12-31")
+                sf["date"] = None
+            kept.append(sf)
+        s[field] = kept
 
-        missing = []
-        for field in ("supporting_files", "versions"):
-            kept = []
-            for j, sf in enumerate(s.get(field, [])):
-                if not isinstance(sf, dict) or not sf.get("label"):
-                    err(f"{sid}: {field}[{j}] needs a path and a label")
-                    continue
-                if sf.get("date") is not None and not DATE_RE.match(str(sf["date"])):
-                    err(f"{sid}: {field}[{j}].date must be YYYY-MM-DD")
-                f = safe_rel_path(sf.get("path"), f"{field}[{j}]", sid, missing_ok=True)
-                if f is False and field == "versions":
-                    warn(f"{sid}: old version {sf['path']} is gone; its tab is left out")
-                elif f is False:
-                    missing.append(sf["path"].split("/")[-1])
-                elif f:
-                    if f in used:
-                        err(f"{sid}: {sf['path']} is listed twice")
-                    used.add(f)
-                    kept.append(sf)
-            s[field] = kept
-        if missing:
-            leave_off(s.get("name", sid), "a file it needs is missing: " + ", ".join(missing))
+
+def new_scripts(s, folder):
+    """Script files at the top of the entry's folder that the entry does not mention."""
+    listed = {s["path"]} | {sf["path"] for sf in s["supporting_files"] + s["versions"]}
+    return [f for f in files_in(folder) if autolist.is_script(f) and f.parent == folder and rel(f) not in listed] \
+        if folder and folder.is_dir() else []
+
+
+def moved_script(s, mentioned):
+    """The entry's file, found at another place in scripts/ that no entry mentions; or None."""
+    same = [f for f in files_in(SCRIPTS) if f.name == Path(s["path"]).name
+            and rel(f) not in mentioned and "versions" not in f.relative_to(SCRIPTS).parts]
+    return same[0] if len(same) == 1 else None
+
+
+def publish_entry(s, used, closed, mentioned):
+    """Complete a valid entry from the files on disk. False when the script is left off."""
+    sid, folder = s["id"], own_folder(s["path"])
+    main = ROOT / s["path"]
+    if not main.is_file():
+        new = new_scripts(s, folder)
+        if len(new) == 1:
+            main = new[0]
+            fix_entry(sid, f"{s['path']} is gone; {rel(main)} is shown instead. Update 'path'")
+        elif new:
+            fix_entry(sid, f"{s['path']} is gone and its folder holds several new scripts. Entry ignored")
+            return False                # the folder stays open: it is listed from its files
+        elif moved_script(s, mentioned):
+            main = moved_script(s, mentioned)
+            folder = own_folder(rel(main))
+            fix_entry(sid, f"{s['path']} was moved to {rel(main)}. Update 'path'")
+        else:
+            leave_off(s["name"], f"its file {s['path']} is missing (deleted or renamed)")
+    if folder:
+        closed.add(folder)
+    if not main.is_file():
+        return False
+    s["path"], s["extension"] = rel(main), main.suffix
+    if not isinstance(s.get("language"), str) or not s["language"]:
+        s["language"] = autolist.KINDS.get(main.suffix.lower(), ("Script",))[0]
+    used.add(main)
+
+    missing = [Path(sf["path"]).name for sf in s["supporting_files"] if not (ROOT / sf["path"]).is_file()]
+    for field in ("supporting_files", "versions"):
+        kept = []
+        for sf in s[field]:
+            f = ROOT / sf["path"]
+            if not f.is_file():
+                if field == "versions":
+                    fix_entry(sid, f"old version {sf['path']} is gone; its tab is left out")
+            elif f in used:
+                fix_entry(sid, f"{sf['path']} is listed twice")
+            else:
+                used.add(f)
+                kept.append(sf)
+        s[field] = kept
+    if missing:
+        leave_off(s["name"], "a file it needs is missing: " + ", ".join(missing))
+        return False
+    if autolist.is_empty(main):
+        leave_off(s["name"], f"{main.name} is empty")
+        return False
+
+    if folder:          # files added next to the script since it was described
+        extra = [f for f in files_in(folder) if f not in used]
+        support, versions = autolist.side_files(extra, folder, rel)
+        s["supporting_files"] += support
+        s["versions"] += versions
+        used.update(extra)
+        for f in extra:
+            warn(f"{sid}: extra file not described in the catalogue: {rel(f)}")
+    for field in ("requirements", "tested_on"):
+        if not s[field]:
+            warn(f"{sid}: '{field}' not documented")
+    return True
+
+
+def read_shelf():
+    """The catalogue as it will be published: what the files allow, plus undescribed scripts."""
+    data = load_catalogue()
+    if errors:
+        return None
+    cat_ids = [c["id"] for c in data["categories"]]
+    seen_ids, used = set(), set()
+    closed = set()       # folders already dealt with: their other files are not listed separately
+    mentioned = {x["path"] for s in data["scripts"] if isinstance(s, dict)
+                 for x in [s] + sum((s[k] for k in ("supporting_files", "versions") if isinstance(s.get(k), list)), [])
+                 if isinstance(x, dict) and isinstance(x.get("path"), str)}
+    published = []
+    for i, s in enumerate(data["scripts"], 1):
+        why = entry_problem(s, cat_ids, seen_ids, used)
+        if why:          # not used: the script itself is still listed, from its file
+            fix_entry(s.get("id") or f"number {i}" if isinstance(s, dict) else f"number {i}", why + ". Entry ignored")
             continue
-        if autolist.is_empty(full):
-            leave_off(s.get("name", sid), f"{full.name} is empty")
-            continue
-        if folder:      # files added next to the script since it was described
-            extra = [f for f in files_in(folder) if f not in used]
-            support, versions = autolist.side_files(extra, folder, rel)
-            s["supporting_files"] += support
-            s["versions"] += versions
-            used.update(extra)
-            for f in extra:
-                warn(f"{sid}: extra file not described in the catalogue: {rel(f)}")
-        published.append(s)
-        if not s.get("requirements"):
-            warn(f"{sid}: no requirements documented")
-        if not s.get("tested_on"):
-            warn(f"{sid}: 'tested_on' not documented")
+        seen_ids.add(s["id"])
+        tidy_fields(s)
+        if publish_entry(s, used, closed, mentioned):
+            published.append(s)
 
     published += list_undescribed(cat_ids, seen_ids, used, closed)
     data["scripts"] = published
-    used_cats = {s.get("category") for s in published}
+    used_cats = {s["category"] for s in published}
     if "other" in used_cats and "other" not in cat_ids:
         data["categories"].append({"id": "other", "label": "Other"})
-    for c in cat_ids:
-        if c not in used_cats:
-            warn(f"category '{c}' has no scripts (hidden on the site)")
     return data
 
 
@@ -260,13 +293,12 @@ def list_undescribed(cat_ids, taken_ids, used, closed):
     names_used = {f.name.lower() for f in used}
     taken, found = set(taken_ids), []
     for key, files in groups.items():
-        main = key if key.is_file() and autolist.is_script(key) else autolist.pick_main(files)
+        main = autolist.pick_main(files, key if key.is_dir() else key.parent)
         if main is None:
-            if any(f.suffix.lower() != ".md" for f in files):
+            if any(autolist.is_script(f) for f in files):
+                leave_off(rel(key), "the file is empty")
+            elif any(f.suffix.lower() != ".md" for f in files):
                 leave_off(rel(key), "no known script ending (" + " ".join(list(autolist.KINDS)[:7]) + " ...)")
-            continue
-        if autolist.is_empty(main):
-            leave_off(rel(main), "the file is empty")
             continue
         support, versions = autolist.side_files([f for f in files if f != main], key, rel) if key.is_dir() else ([], [])
         top = Path(rel(main)).parts[1]
@@ -279,26 +311,27 @@ def list_undescribed(cat_ids, taken_ids, used, closed):
         found.append(entry)
         warn(f"{entry['id']}: not in the catalogue, listed from the file itself: {rel(main)}")
         if main.name.lower() in names_used:
-            warn(f"{entry['id']}: another script has the same file name ({main.name}); is this an update of it?")
+            doubles.append(f"{rel(main)}: another script has the same file name. If this is an update of it, "
+                           "upload it into that script's folder and delete this one")
+            warn(doubles[-1])
+        names_used.add(main.name.lower())
     return found
 
 
 def scan_secrets():
-    for f in sorted(SCRIPTS.rglob("*")):
-        if not f.is_file() or f.stat().st_size > TEXT_LIMIT:
+    """Everything in the repository is public, drafts included: look for things that should not be."""
+    for f in files_in(SCRIPTS) + (files_in(DRAFTS) if DRAFTS.is_dir() else []):
+        if f.stat().st_size > TEXT_LIMIT:
             continue
-        try:
-            text = autolist.read_text(f)
-        except OSError:
-            continue
-        rel = f.relative_to(ROOT).as_posix()
-        for n, line in enumerate(text.splitlines(), 1):
+        for n, line in enumerate(autolist.read_text(f).splitlines(), 1):
             for rx, what in SECRET_ERRORS:
                 if rx.search(line):
-                    err(f"{rel}:{n}: looks like a {what}; remove it before publishing")
+                    err(f"{rel(f)}, line {n}: looks like a {what}. It is already public on GitHub: "
+                        "cancel that key where it was created, then remove it from the file")
             for rx, what in SECRET_WARNINGS:
                 if rx.search(line):
-                    warn(f"{rel}:{n}: {what}, check before publishing")
+                    privacy.append(f"{rel(f)}, line {n}: {what}")
+                    warn(f"{rel(f)}, line {n}: {what}, check that it may be public")
 
 
 def build(data):
@@ -323,23 +356,29 @@ def write_summary(data):
     target = os.environ.get("GITHUB_STEP_SUMMARY")
     if not target:
         return
-    lines = []
-    if errors:
-        lines += ["## The site was NOT updated", ""] + [f"- {e}" for e in errors] + [""]
-    elif data:
-        lines += [f"## {len(data['scripts'])} scripts on the shelf", ""]
-    if left_off:
-        lines += ["### Left off the site", ""] + [f"- **{what}**: {why}" for what, why in left_off] + [""]
-    auto = [s for s in (data or {}).get("scripts", []) if isinstance(s, dict) and s.get("auto")]
-    if auto:
-        lines += ["### Listed without a full description", ""] + [f"- {s['name']} (`{s['path']}`)" for s in auto] + [""]
+    shown = data["scripts"] if data and not errors else []
+    title = "The site was NOT updated" if errors else f"{len(shown)} scripts on the shelf"
+    sections = [
+        ("Why", errors),
+        ("Left off the site", [f"**{what}**: {why}" for what, why in left_off]),
+        ("Possibly there twice", doubles),
+        ("Check that this may be public", privacy),
+        ("To correct in catalogue/scripts.json", [f"**{sid}**: {why}" for sid, why in to_fix]),
+        ("Listed without a full description", [f"{s['name']} (`{s['path']}`)" for s in shown if s.get("auto")]),
+    ]
+    lines = [f"## {title}", ""]
+    for heading, items in sections:
+        if items:
+            lines += [f"### {heading}", ""] + [f"- {x}" for x in items[:30]]
+            lines += [f"- ... and {len(items) - 30} more"] if len(items) > 30 else []
+            lines.append("")
     with open(target, "a", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
 
 def main():
     check_only = "--check" in sys.argv[1:]
-    data = validate_catalogue()
+    data = read_shelf()
     scan_secrets()
     if not check_only and not errors:
         build(data)

@@ -139,5 +139,5 @@
     return out + esc(code.slice(last));
   }
 
-  global.ShelfHighlight = { highlight: highlight, languageFor: function (ext) { return BY_EXT[(ext || "").toLowerCase()] || null; } };
+  global.ShelfHighlight = { highlight: highlight };
 })(window);
