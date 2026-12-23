@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -76,6 +77,15 @@ class DescribedScripts(Shelf):
         s = self.build()["stitch"]
         self.assertEqual((s["summary"], len(s["supporting_files"]), len(s["versions"])), ("Described by hand.", 1, 1))
         self.assertNotIn("auto", s)
+
+    def test_several_files_can_be_downloaded_together(self):
+        self.put("scripts/imagej/stitch/sub/part.ijm", "// Part.")
+        self.put("scripts/python/single.py", "# One file only.")
+        found = self.build()
+        self.assertNotIn("bundle", found["single"])
+        with zipfile.ZipFile(self.root / "_site" / found["stitch"]["bundle"]) as z:
+            self.assertEqual(sorted(z.namelist()), ["stitch/Stitch.ijm", "stitch/helper.ijm", "stitch/sub/part.ijm"])
+            self.assertEqual(z.read("stitch/helper.ijm"), b"// Helper.")
 
     def test_needed_file_missing_hides_only_that_script(self):
         self.put("scripts/python/other.py", "# Something else entirely.")

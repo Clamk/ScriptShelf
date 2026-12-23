@@ -312,6 +312,121 @@
       "example": false,
       "created": "2026-12-03",
       "added": "2026-12-03"
+    },
+    {
+      "id": "plate-studio",
+      "name": "Plate Studio",
+      "category": "imagej",
+      "language": "Fiji (Jython)",
+      "summary": "Browse the images of a plate in Fiji and export report figures, with one display range per channel for all wells.",
+      "description": "A Fiji tool with its own window. Pick wells and fields on a plate map, give each channel its own display range and LUT, merge channels, add outlines and a scale bar, then export figures for reports. Channels are read from the file names. Made for CX7 images; it also reads Opera/Operetta, MetaXpress, Incucyte and IN Cell file names. Auto from N images gives one range for the whole plate, so brightness stays comparable between wells. Each export writes a log with the ranges, LUTs, scale bar and source files, for a methods section; Load settings reads those settings back from a log. Original images are never modified.",
+      "tags": [
+        "cx7",
+        "plate",
+        "wells",
+        "figures",
+        "composite",
+        "lut",
+        "scale bar",
+        "export",
+        "hcs"
+      ],
+      "path": "scripts/imagej/PlateStudio/fiji/scripts/Plugins/CR/Plate_Studio.py",
+      "extension": ".py",
+      "supporting_files": [
+        {
+          "path": "scripts/imagej/PlateStudio/README.md",
+          "label": "Installation and use"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/CHANGELOG.md",
+          "label": "Changes"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio.py",
+          "label": "Loads the program"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/config.py",
+          "label": "Settings you may edit"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/app.py",
+          "label": "Main window"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/setup_window.py",
+          "label": "Setup window"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/browse.py",
+          "label": "Plate, wells, fields"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/channel.py",
+          "label": "Channels"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/display.py",
+          "label": "Image shown"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/export.py",
+          "label": "Export"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/settings.py",
+          "label": "Load settings"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/imaging.py",
+          "label": "ImageJ functions"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/core.py",
+          "label": "File names, wells"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/ui.py",
+          "label": "Window elements"
+        },
+        {
+          "path": "scripts/imagej/PlateStudio/fiji/jars/Lib/plate_studio_parts/__init__.py",
+          "label": "Package marker"
+        }
+      ],
+      "versions": [],
+      "requirements": [
+        "Fiji, in a folder you can write to",
+        "Windows for the installation steps as written"
+      ],
+      "usage": [
+        "Press Download all (ZIP) and unzip it.",
+        "Close Plate Studio if it is open. When updating, keep a copy of your current jars\\Lib\\plate_studio_parts folder and plate_studio.py.",
+        "Copy the two folders found in fiji\\ (jars and scripts) into your Fiji folder and accept to merge.",
+        "First installation only: restart Fiji.",
+        "Start it with Plugins > CR > Plate Studio. The window title must read v4.2.2.",
+        "Setup > Browse...: choose one plate's folder, check the channel names, then Done.",
+        "Click wells and set each channel's range; Auto from N images gives one range for the plate.",
+        "Choose an export folder, tick what to export, then Export."
+      ],
+      "inputs": [
+        "A folder with the images of one plate (.tif, .tiff, .png or .jpg), with the well in the file names"
+      ],
+      "outputs": [
+        "Figures as PNG, TIFF or JPEG as displayed, or TIFF with the original pixel values",
+        "export_log_<date>.txt: ranges, LUTs, scale bar and source files"
+      ],
+      "warnings": [
+        "Version 4.2.2 has not been run in Fiji yet. Check a few exports against the previous version before relying on it.",
+        "It is a set of files that only work together: copying the code of one file is not enough.",
+        "To compare brightness between wells, keep One range for all images. A file marked AUTO-SCALED ON ITS OWN in the export log is not comparable with the others.",
+        "Do not reopen Plate Studio while an export from a closed window is still running."
+      ],
+      "tested_on": null,
+      "example": false,
+      "created": null,
+      "added": "2026-12-23"
     }
   ]
 }

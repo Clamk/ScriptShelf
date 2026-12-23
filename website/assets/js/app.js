@@ -78,6 +78,10 @@
     return parts.length > 3 ? githubUrl(parts.slice(0, 3).join("/"), "tree") : githubUrl(s.path);
   }
   function fileUrl(path) { return path.split("/").map(encodeURIComponent).join("/"); }
+  // Script made of several files: one ZIP keeps them in the right folders (written by the build)
+  function bundleHtml(s) {
+    return '<a class="btn" href="' + esc(fileUrl(s.bundle)) + '" download="' + esc(s.path.split("/")[2]) + '.zip">' + ICON.download + "<span>Download all (ZIP)</span></a>";
+  }
   function badgeHtml(s) {
     if (s.auto) return '<span class="badge badge--untested" title="Listed from the file itself; no full description yet">No details yet</span>';
     if (s.example) return '<span class="badge badge--example">Example</span>';
@@ -255,7 +259,7 @@
       '<div class="preview__file">' + esc(file) + "</div>" +
       '<div class="actions">' +
       '<a class="btn btn--primary" href="#/script/' + encodeURIComponent(s.id) + '">Open full page</a>' +
-      '<a class="btn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>" +
+      (s.bundle ? bundleHtml(s) : '<a class="btn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>") +
       '<button type="button" class="btn" id="previewCopy">' + ICON.copy + "<span>Copy code</span></button>" +
       '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="Open this script on GitHub (edit or delete it there)">' + ICON.gh + "<span>GitHub</span></a>" +
       "</div>";
@@ -379,6 +383,7 @@
       '<p class="lede">' + esc(s.summary) + "</p>" +
       '<div class="actions">' +
       '<button type="button" class="btn btn--primary" id="copyBtn">' + ICON.copy + "<span>Copy code</span></button>" +
+      (s.bundle ? bundleHtml(s) : "") +
       '<a class="btn" id="dlBtn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + '<span id="dlLabel">Download ' + esc(file) + "</span></a>" +
       '<a class="btn" id="ghBtn" href="' + esc(githubUrl(s.path)) + '" target="_blank" rel="noopener">' + ICON.gh + "<span>View on GitHub</span></a>" +
       "</div></header>" +
