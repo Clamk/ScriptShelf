@@ -71,7 +71,18 @@
     if (!path) return base;
     return base + "/" + (kind || "blob") + "/" + encodeURIComponent(r.branch) + "/" + path.split("/").map(encodeURIComponent).join("/");
   }
-  function githubFolderUrl(s) { return githubUrl(s.path.split("/").slice(0, -1).join("/"), "tree"); }
+  // The script's own folder on GitHub. A loose file (scripts/<category>/file) has none: link to the
+  // file itself, because deleting its folder there would delete the whole category.
+  function githubFolderUrl(s) {
+    var parts = s.path.split("/");
+    return parts.length > 3 ? githubUrl(parts.slice(0, 3).join("/"), "tree") : githubUrl(s.path);
+  }
+  function fileUrl(path) { return path.split("/").map(encodeURIComponent).join("/"); }
+  function badgeHtml(s) {
+    if (s.auto) return '<span class="badge badge--untested" title="Listed from the file itself; no full description yet">No details yet</span>';
+    if (s.example) return '<span class="badge badge--example">Example</span>';
+    return s.tested_on ? "" : '<span class="badge badge--untested">Untested</span>';
+  }
   function fmtDate(iso) {
     if (!iso) return "";
     var d = new Date(iso + "T00:00:00");
@@ -80,7 +91,7 @@
   function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
   function loadFile(path) {
     if (!fileCache[path]) {
-      fileCache[path] = fetch(path, { cache: "no-cache" }).then(function (r) {
+      fileCache[path] = fetch(fileUrl(path), { cache: "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.text();
       });
@@ -161,7 +172,7 @@
     app.innerHTML =
       '<h1 class="visually-hidden">' + esc(data.title) + "</h1>" +
       '<div class="browse">' +
-      '<nav class="cats" id="cats" aria-label="Categories"></nav>' +
+      '<div class="side"><nav class="cats" id="cats" aria-label="Categories"></nav>' + addHtml() + "</div>" +
       '<section class="results" aria-label="Scripts">' +
       '<div class="results__head"><span id="resultCount" aria-live="polite"></span></div>' +
       '<div class="rows" id="rows"></div>' +
@@ -196,6 +207,21 @@
     };
   }
 
+  // "Add a script": pick a category, GitHub opens on that folder's upload page
+  function addHtml() {
+    var link = function (folder, label, color) {
+      return '<a href="' + esc(githubUrl(folder, "upload")) + '" target="_blank" rel="noopener">' +
+        '<span class="dot" style="--c:' + color + '"></span>' + esc(label) + "</a>";
+    };
+    return '<details class="add"><summary>+ Add a script</summary><div class="add__menu">' +
+      "<p>Pick a category. GitHub opens: drop the file there, then <b>Commit changes</b>.</p>" +
+      data.categories.filter(function (c) { return c.id !== "other"; }).map(function (c) {
+        return link("scripts/" + c.id, c.label, catColor(c.id));
+      }).join("") +
+      '<p class="add__draft">Not finished? It stays off this site:</p>' + link("drafts", "Drafts", "var(--faint)") +
+      "</div></details>";
+  }
+
   function rowHtml(s) {
     return '<div class="row" data-id="' + esc(s.id) + '" aria-current="' + (s.id === selectedId) + '">' +
       '<a class="row__main" href="#/script/' + encodeURIComponent(s.id) + '">' +
@@ -205,7 +231,7 @@
   }
 
   function previewHtml(s) {
-    var badge = s.example ? '<span class="badge badge--example">Example</span>' : (!s.tested_on ? '<span class="badge badge--untested">Untested</span>' : "");
+    var badge = badgeHtml(s);
     var file = fileName(s.path);
     return '<div class="preview__meta"><span class="card__cat"><span class="dot" style="--c:' + catColor(s.category) + '"></span>' +
       esc(catLabel(s.category)) + (s.language && s.language !== catLabel(s.category) ? " · " + esc(s.language) : "") + "</span>" + badge + "</div>" +
@@ -217,9 +243,9 @@
       '<div class="preview__file">' + esc(file) + "</div>" +
       '<div class="actions">' +
       '<a class="btn btn--primary" href="#/script/' + encodeURIComponent(s.id) + '">Open full page</a>' +
-      '<a class="btn" href="' + esc(s.path) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>" +
+      '<a class="btn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + "<span>Download</span></a>" +
       '<button type="button" class="btn" id="previewCopy">' + ICON.copy + "<span>Copy code</span></button>" +
-      '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="Open this script\'s folder on GitHub (edit or delete it there)">' + ICON.gh + "<span>GitHub</span></a>" +
+      '<a class="btn" href="' + esc(githubFolderUrl(s)) + '" target="_blank" rel="noopener" title="Open this script on GitHub (edit or delete it there)">' + ICON.gh + "<span>GitHub</span></a>" +
       "</div>";
   }
 
@@ -311,7 +337,7 @@
             '<span class="file-tab__label">' + esc(f.kind === "version" ? "version · " + f.label : f.label) + "</span></button>";
         }).join("") + "</div>"
       : "";
-    var badge = s.example ? '<span class="badge badge--example">Example</span>' : (!s.tested_on ? '<span class="badge badge--untested">Untested</span>' : "");
+    var badge = badgeHtml(s);
     var facts = [
       ["Language", esc(s.language)],
       ["File", "<code>" + esc(file) + "</code>"],
@@ -342,7 +368,7 @@
       '<p class="lede">' + esc(s.summary) + "</p>" +
       '<div class="actions">' +
       '<button type="button" class="btn btn--primary" id="copyBtn">' + ICON.copy + "<span>Copy code</span></button>" +
-      '<a class="btn" id="dlBtn" href="' + esc(s.path) + '" download="' + esc(file) + '">' + ICON.download + '<span id="dlLabel">Download ' + esc(file) + "</span></a>" +
+      '<a class="btn" id="dlBtn" href="' + esc(fileUrl(s.path)) + '" download="' + esc(file) + '">' + ICON.download + '<span id="dlLabel">Download ' + esc(file) + "</span></a>" +
       '<a class="btn" id="ghBtn" href="' + esc(githubUrl(s.path)) + '" target="_blank" rel="noopener">' + ICON.gh + "<span>View on GitHub</span></a>" +
       "</div></header>" +
       '<div class="detail-body"><div>' +
@@ -372,7 +398,7 @@
       var name = fileName(f.path);
       var ext = (name.match(/\.[^.]+$/) || [""])[0];
       document.getElementById("codeFile").textContent = name;
-      document.getElementById("dlBtn").setAttribute("href", f.path);
+      document.getElementById("dlBtn").setAttribute("href", fileUrl(f.path));
       document.getElementById("dlBtn").setAttribute("download", name);
       document.getElementById("dlLabel").textContent = "Download " + name;
       document.getElementById("ghBtn").setAttribute("href", githubUrl(f.path));
