@@ -24,6 +24,7 @@ import re
 import shutil
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 import autolist
@@ -52,6 +53,11 @@ SECRET_WARNINGS = [
     (re.compile(r"(?i)\b(password|passwd|pwd|secret|api[_-]?key|token)\b\s*[:=]\s*['\"][^'\"]{4,}['\"]"), "hard-coded credential?"),
     (re.compile(r"\\\\[A-Za-z0-9_.-]+\\[A-Za-z0-9_$.-]+"), "network (UNC) path"),
     (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "e-mail address"),
+]
+# Office files also store who made them and where (only looked for inside .xlsx, .xlam, .docx, .zip...).
+OFFICE_WARNINGS = [
+    (re.compile(r"<x15ac:absPath\b"), "the folder it was saved in"),
+    (re.compile(r"<(?:dc:creator|cp:lastModifiedBy)>\s*[^<\s]"), "the name of its author"),
 ]
 TEXT_LIMIT = 5_000_000   # skip the secret scan on very large files
 
@@ -301,6 +307,8 @@ def list_undescribed(cat_ids, taken_ids, used, closed):
         if main is None:
             if any(autolist.is_script(f) for f in files):
                 leave_off(rel(key), "the file is empty")
+            elif all(f.suffix.lower() == ".zip" for f in files):
+                leave_off(rel(key), "ZIP files are not listed. Unpack it and upload the folder instead")
             elif any(f.suffix.lower() != ".md" for f in files):
                 leave_off(rel(key), "no known script ending (" + " ".join(list(autolist.KINDS)[:7]) + " ...)")
             continue
@@ -322,9 +330,35 @@ def list_undescribed(cat_ids, taken_ids, used, closed):
     return found
 
 
+def scan_archive(f):
+    """Same check inside a ZIP or a modern Office file. Compiled parts (VBA modules) cannot be read."""
+    try:
+        with zipfile.ZipFile(f) as z:
+            parts = [i for i in z.infolist() if not i.is_dir() and i.file_size <= TEXT_LIMIT][:2000]
+            texts = [(i.filename, z.read(i)) for i in parts if not i.flag_bits & 1]     # not password-protected ones
+    except (zipfile.BadZipFile, NotImplementedError, OSError, RuntimeError, ValueError, zlib.error):
+        privacy.append(f"{rel(f)}: could not be opened to check it")
+        return
+    for name, raw in texts:
+        if b"\0" in raw:
+            continue
+        text = raw.decode("utf-8", errors="replace")
+        for rx, what in SECRET_ERRORS:
+            if rx.search(text):
+                err(f"{rel(f)}, inside it {name}: looks like a {what}. It is already public on GitHub: "
+                    "cancel that key where it was created, then remove it from the file")
+        for rx, what in SECRET_WARNINGS + OFFICE_WARNINGS:
+            if rx.search(text):
+                privacy.append(f"{rel(f)}, inside it {name}: {what}")
+                warn(privacy[-1] + ", check that it may be public")
+
+
 def scan_secrets():
     """Everything in the repository is public, drafts included: look for things that should not be."""
     for f in files_in(SCRIPTS) + (files_in(DRAFTS) if DRAFTS.is_dir() else []):
+        if zipfile.is_zipfile(f):
+            scan_archive(f)
+            continue
         if f.stat().st_size > TEXT_LIMIT:
             continue
         for n, line in enumerate(autolist.read_text(f).splitlines(), 1):

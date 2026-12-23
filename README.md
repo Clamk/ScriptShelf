@@ -34,7 +34,8 @@ Script metadata lives in the catalogue, not in the script files, so adding a scr
 | Script folder deleted | gone |
 | Main file replaced by one with another name, in the same folder | the new file, with the existing description |
 | Script deleted, then the same file uploaded elsewhere | the new file, with the existing description |
-| Extra file added in a script's folder | shown as an extra tab |
+| Extra file added in a script's folder, of any kind | shown as an extra tab (download only when it is not text) |
+| ZIP file on its own | **left off**: unpack it and upload the folder |
 | A supporting file named in the catalogue is missing | **script left off** |
 | File is empty, or has no known ending (`.ijm`, `.ps1`, `.py`, `.bas`, `.html`...) | **left off** |
 | Mistake in a catalogue entry | the entry is ignored and the script listed from its file |
@@ -42,7 +43,8 @@ Script metadata lives in the catalogue, not in the script files, so adding a scr
 
 Incomplete scripts are left off one by one; the rest of the site still updates. The page of the latest run in the
 [Actions tab](https://github.com/Clamk/ScriptShelf/actions) lists what was left off and why, possible duplicates,
-catalogue mistakes, and lines that may not be meant for the public (network paths, e-mail addresses, passwords).
+catalogue mistakes, and lines that may not be meant for the public (network paths, e-mail addresses, passwords). ZIP and
+Office files are opened for this check too, except their compiled parts such as VBA modules.
 
 A folder with several files is one script, with a **Download all (ZIP)** button that keeps its files in their folders. Its main file is the one named like the folder, otherwise the largest.
 
@@ -83,9 +85,9 @@ A colour can be added in `website/assets/css/app.css` as `--cat-<id>`. Categorie
 
 ## Remove a script
 
-On the site, click the GitHub icon on the script's row (or **GitHub** in the preview). It opens the script's folder
-(**⋯ > Delete directory**) or, for a file without its own folder, the file (**⋯ > Delete file**). Then
-**Commit changes**. A leftover catalogue entry is harmless; remove it when convenient. Git history keeps every deleted
+On the site, click the bin icon on the script's row (or **Delete** in the preview or on its page). GitHub opens on its
+delete page for the script's folder, or for the file when it has no folder of its own. Nothing is deleted until you press
+**Commit changes** there. The link is visible to everyone, but only people with write access can delete. A leftover catalogue entry is harmless; remove it when convenient. Git history keeps every deleted
 file, so a script can always be restored.
 
 ## Preview locally
