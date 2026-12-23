@@ -44,7 +44,7 @@ Incomplete scripts are left off one by one; the rest of the site still updates. 
 [Actions tab](https://github.com/Clamk/ScriptShelf/actions) lists what was left off and why, possible duplicates,
 catalogue mistakes, and lines that may not be meant for the public (network paths, e-mail addresses, passwords).
 
-A folder with several files is one script. Its main file is the one named like the folder, otherwise the largest.
+A folder with several files is one script, with a **Download all (ZIP)** button that keeps its files in their folders. Its main file is the one named like the folder, otherwise the largest.
 
 **Drafts are hidden from the site, not secret:** this repository is public, so anyone can open `drafts/` on GitHub.
 

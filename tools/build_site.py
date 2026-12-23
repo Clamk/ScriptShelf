@@ -23,6 +23,7 @@ import os
 import re
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 import autolist
@@ -276,6 +277,9 @@ def read_shelf():
             published.append(s)
 
     published += list_undescribed(cat_ids, seen_ids, used, closed)
+    for s in published:
+        if bundle_files(s):
+            s["bundle"] = f"downloads/{s['id']}.zip"
     data["scripts"] = published
     used_cats = {s["category"] for s in published}
     if "other" in used_cats and "other" not in cat_ids:
@@ -334,6 +338,23 @@ def scan_secrets():
                     warn(f"{rel(f)}, line {n}: {what}, check that it may be public")
 
 
+def bundle_files(s):
+    """Files that belong together (no old versions), when a script is made of several; else []."""
+    folder = own_folder(s["path"])
+    files = [ROOT / f["path"] for f in [s] + s["supporting_files"]]
+    return files if folder and len(files) > 1 and all(folder in f.parents for f in files) else []
+
+
+def write_bundle(s):
+    """One ZIP with the script's files, in the same folders as in the repository."""
+    out = OUT / s["bundle"]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    folder = own_folder(s["path"])
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in bundle_files(s):
+            z.write(f, f"{folder.name}/{f.relative_to(folder).as_posix()}")
+
+
 def build(data):
     missing = [p for p in ESSENTIAL_SITE_FILES if not (WEBSITE / p).is_file()]
     for p in missing:
@@ -345,6 +366,9 @@ def build(data):
     shutil.copytree(WEBSITE, OUT)
     (OUT / "catalogue").mkdir()
     (OUT / "catalogue" / "scripts.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for s in data["scripts"]:
+        if "bundle" in s:
+            write_bundle(s)
     for s in data["scripts"]:           # only what is shown is published
         for p in [s["path"]] + [f["path"] for f in s["supporting_files"] + s["versions"]]:
             (OUT / p).parent.mkdir(parents=True, exist_ok=True)
