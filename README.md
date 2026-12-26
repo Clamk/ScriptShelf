@@ -41,7 +41,8 @@ Script metadata lives in the catalogue, not in the script files, so adding a scr
 | Mistake in a catalogue entry | the entry is ignored and the script listed from its file |
 | File in `drafts/` | never shown |
 
-HTML tools have an **Open** button: it runs the tool in a new tab, at its own address on the site.
+HTML tools have an **Open** button: it runs the tool in a new tab, at its own address on the site. Each row of the list
+has shortcuts for the same actions: open (HTML tools), download, copy the code, GitHub, delete.
 
 Incomplete scripts are left off one by one; the rest of the site still updates. The page of the latest run in the
 [Actions tab](https://github.com/Clamk/ScriptShelf/actions) lists what was left off and why, possible duplicates,
